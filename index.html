@@ -1,0 +1,1265 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>CalCompute · Equity Access — Project Board</title>
+<style>
+  *,*::before,*::after{box-sizing:border-box}
+  :root{
+    --bg:#f6f7f9;
+    --surface:#ffffff;
+    --surface-2:#f8fafc;
+    --line:#e4e8ee;
+    --line-strong:#cbd5e1;
+    --text:#0f172a;
+    --text-2:#475569;
+    --muted:#64748b;
+    --faint:#94a3b8;
+    --blue:#2563eb;
+    --blue-dark:#1d4ed8;
+    --blue-soft:#eff6ff;
+    --blue-line:#bfdbfe;
+    --done:#047857; --done-soft:#ecfdf5;
+    --doing:#b45309; --doing-soft:#fffbeb;
+    --blocked:#b91c1c; --blocked-soft:#fef2f2;
+    --todo:#475569; --todo-soft:#f1f5f9;
+    --radius:12px;
+    --shadow:0 1px 2px rgba(16,24,40,.05), 0 10px 28px -22px rgba(16,24,40,.35);
+    --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Inter,Roboto,sans-serif;
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+  }
+  html,body{margin:0;padding:0}
+  body{
+    font-family:var(--font);background:var(--bg);color:var(--text);
+    font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased;
+  }
+  button{font:inherit;color:inherit}
+  a{color:var(--blue);text-decoration:none}
+  a:hover{text-decoration:underline}
+
+  /* ---------- app bar ---------- */
+  .appbar{
+    position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:12px;
+    padding:10px clamp(16px,3vw,32px);background:rgba(255,255,255,.92);
+    border-bottom:1px solid var(--line);backdrop-filter:blur(10px);
+  }
+  .logo{
+    width:30px;height:30px;border-radius:8px;background:var(--blue);color:#fff;
+    display:grid;place-items:center;font-size:11.5px;font-weight:800;letter-spacing:.02em;flex:none;
+  }
+  .brand{min-width:0}
+  .brand b{display:block;font-size:13.5px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .brand span{display:block;font-size:10.5px;color:var(--muted);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .actions{margin-left:auto;display:flex;align-items:center;gap:7px}
+  .btn{
+    appearance:none;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);
+    background:var(--surface);color:var(--text-2);font-size:12.5px;font-weight:600;
+    padding:7px 11px;border-radius:9px;cursor:pointer;white-space:nowrap;
+    transition:background .15s,border-color .15s,color .15s,box-shadow .15s;
+  }
+  .btn:hover{background:var(--surface-2);border-color:var(--line-strong);color:var(--text)}
+  .btn:active{transform:translateY(.5px)}
+  .btn.primary{background:var(--blue);border-color:var(--blue);color:#fff;box-shadow:0 2px 6px rgba(37,99,235,.28)}
+  .btn.primary:hover{background:var(--blue-dark);border-color:var(--blue-dark);color:#fff}
+  .btn.icon{padding:7px;width:33px;justify-content:center}
+  .btn svg{width:15px;height:15px;flex:none}
+  .btn[aria-pressed="true"]{background:var(--blue-soft);border-color:var(--blue-line);color:var(--blue)}
+
+  /* ---------- page ---------- */
+  .page{max-width:1620px;margin:0 auto;padding:26px clamp(16px,3vw,32px) 44px}
+
+  .page-head{display:grid;grid-template-columns:minmax(0,1fr) 292px;gap:40px;align-items:end}
+  .eyebrow{font-size:10px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+  h1{
+    margin:9px 0 9px;font-size:clamp(25px,3vw,36px);line-height:1.12;letter-spacing:-.025em;
+    font-weight:750;color:#0b1220;
+  }
+  .lede{margin:0;max-width:700px;color:var(--text-2);font-size:14px}
+  .facts{display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin-top:18px}
+  .people{display:flex;gap:14px;flex-wrap:wrap}
+  .person{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--text-2);white-space:nowrap}
+  .avatar{
+    width:23px;height:23px;border-radius:50%;display:inline-grid;place-items:center;flex:none;
+    font-size:8.5px;font-weight:700;color:#fff;background:var(--o);letter-spacing:.02em;
+  }
+  .avatar.all{color:#334155}
+  .kpis{display:flex;gap:18px;flex-wrap:wrap;padding-left:18px;border-left:1px solid var(--line)}
+  .kpi b{display:block;font-size:15px;font-weight:700;letter-spacing:-.01em;line-height:1}
+  .kpi span{display:block;font-size:9px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-top:4px}
+
+  .summary{display:flex;flex-direction:column;gap:10px}
+  .overall{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:var(--shadow)}
+  .overall-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:11.5px;font-weight:600;color:var(--text-2)}
+  .overall-top b{font-size:30px;line-height:1;letter-spacing:-.03em;color:var(--text);font-weight:750}
+  .bar{height:7px;border-radius:99px;background:#e9edf4;overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:99px;background:var(--blue);transition:width .55s cubic-bezier(.2,.8,.2,1)}
+  .bar.ok i{background:#059669}
+  .overall .bar{margin-top:10px}
+  .overall-sub{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:7px}
+  .minis{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .mini{background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:9px 12px}
+  .mini b{display:block;font-size:19px;line-height:1.1;letter-spacing:-.02em}
+  .mini span{display:block;font-size:9px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-top:3px}
+  .mini.doing b{color:var(--doing)}
+  .mini.queued b{color:var(--text-2)}
+
+  /* ---------- this week ---------- */
+  .focus{
+    margin-top:26px;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--blue);
+    border-radius:14px;padding:18px 20px 16px;box-shadow:var(--shadow);
+  }
+  .focus-head{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;flex-wrap:wrap}
+  .kicker{display:flex;align-items:center;gap:8px;font-size:10px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--blue)}
+  .kicker i{width:6px;height:6px;border-radius:50%;background:var(--blue);box-shadow:0 0 0 3px rgba(37,99,235,.15)}
+  .focus h2{margin:6px 0 2px;font-size:19px;letter-spacing:-.015em;font-weight:700}
+  .focus-sub{font-size:12px;color:var(--muted)}
+  .focus-right{text-align:right;flex:none}
+  .focus-pct{font-size:32px;line-height:1;font-weight:750;letter-spacing:-.03em;color:var(--blue)}
+  .focus-meta{font-size:11.5px;color:var(--muted);margin-top:5px}
+  .focus .bar{margin-top:12px}
+  .open-rows{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+  .open-row{
+    display:flex;align-items:center;gap:9px;width:100%;text-align:left;background:var(--surface-2);
+    border:1px solid var(--line);border-radius:10px;padding:9px 11px;cursor:pointer;
+    transition:background .15s,border-color .15s,box-shadow .15s;
+  }
+  .open-row:hover{background:#fff;border-color:var(--line-strong);box-shadow:var(--shadow)}
+  .open-row .t{flex:1;font-size:12.5px;font-weight:550;line-height:1.35;min-width:0}
+  .open-row .go{color:var(--faint);font-size:13px}
+  .open-empty{grid-column:1/-1;font-size:12.5px;color:var(--muted);padding:6px 2px}
+
+  /* ---------- toolbar ---------- */
+  .toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:28px 0 12px}
+  .tabs{display:inline-flex;background:#e8edf3;border-radius:10px;padding:3px;gap:2px}
+  .tabs button{
+    border:0;background:transparent;padding:7px 13px;border-radius:8px;font-size:12.5px;font-weight:600;
+    color:var(--text-2);cursor:pointer;white-space:nowrap;transition:.15s;
+  }
+  .tabs button:hover{color:var(--text)}
+  .tabs button[aria-selected="true"]{background:#fff;color:var(--text);box-shadow:0 1px 3px rgba(16,24,40,.14)}
+  .search{position:relative;flex:1;min-width:180px;max-width:320px}
+  .search svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);width:14px;height:14px;color:var(--faint);pointer-events:none}
+  .search input{
+    width:100%;appearance:none;border:1px solid var(--line);background:var(--surface);color:var(--text);
+    font:inherit;font-size:12.5px;padding:8px 11px 8px 32px;border-radius:9px;outline:none;transition:.15s;
+  }
+  .search input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(37,99,235,.12)}
+  .chips{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .chip-btn{
+    display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface);
+    color:var(--text-2);font-size:11.5px;font-weight:600;padding:5px 10px;border-radius:99px;cursor:pointer;transition:.15s;
+  }
+  .chip-btn:hover{border-color:var(--line-strong);color:var(--text)}
+  .chip-btn[aria-pressed="true"]{background:var(--blue-soft);border-color:var(--blue-line);color:var(--blue)}
+  .chip-btn .avatar{width:17px;height:17px;font-size:7px}
+  .toolbar .count{margin-left:auto;font-size:11px;color:var(--muted);white-space:nowrap}
+
+  /* ---------- board ---------- */
+  .board{display:grid;gap:14px;align-items:start;overflow-x:auto;padding:2px 2px 14px;scrollbar-color:var(--line-strong) transparent;scroll-snap-type:x proximity}
+  .board[data-view="week"]{grid-auto-flow:column;grid-auto-columns:minmax(210px,1fr)}
+  .board[data-view="track"]{grid-auto-flow:column;grid-auto-columns:minmax(238px,1fr)}
+  .board[data-view="status"]{grid-auto-flow:column;grid-auto-columns:minmax(258px,1fr)}
+  .column{
+    display:flex;flex-direction:column;background:#f0f3f7;border:1px solid var(--line);
+    border-radius:14px;min-width:0;overflow:hidden;scroll-snap-align:start;
+  }
+  .column.now{background:var(--blue-soft);border-color:var(--blue-line);box-shadow:0 0 0 1px var(--blue-line)}
+  .col-head{padding:12px 13px 10px;background:rgba(255,255,255,.55);border-bottom:1px solid rgba(15,23,42,.06)}
+  .column.now .col-head{background:rgba(255,255,255,.62)}
+  .col-title{display:flex;align-items:center;gap:7px;min-width:0}
+  .col-title .name{font-size:14px;font-weight:750;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .col-title .count{
+    margin-left:auto;flex:none;font-size:10px;font-weight:700;color:var(--text-2);
+    background:#fff;border:1px solid var(--line);border-radius:99px;padding:1px 7px;
+  }
+  .col-title .now-badge{
+    flex:none;font-size:8.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;
+    color:#fff;background:var(--blue);border-radius:4px;padding:2px 5px;
+  }
+  .col-sub{font-size:10.5px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .col-theme{font-size:11.5px;color:var(--text-2);font-weight:550;margin-top:6px;line-height:1.3}
+  .col-prog{display:flex;align-items:center;gap:8px;margin-top:9px}
+  .col-prog .bar{flex:1;height:5px}
+  .col-prog .bar i{background:var(--blue)}
+  .column.now .col-prog .bar i{background:var(--blue)}
+  .col-prog span{font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .col-body{padding:9px;display:flex;flex-direction:column;gap:8px;min-height:64px;flex:1}
+  .col-body.over{background:#dbeafe;outline:2px dashed var(--blue-line);outline-offset:-4px;border-radius:8px}
+  .col-add{padding:0 9px 10px}
+  .addbtn{
+    width:100%;border:1px dashed var(--line-strong);background:transparent;color:var(--muted);
+    font-size:11.5px;font-weight:600;padding:7px;border-radius:8px;cursor:pointer;transition:.15s;
+  }
+  .addbtn:hover{background:#fff;color:var(--text);border-color:var(--faint)}
+
+  .group{display:flex;flex-direction:column;gap:8px}
+  .group + .group{margin-top:4px}
+  .group-label{display:flex;align-items:center;gap:6px;font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding:4px 2px 0}
+  .group-label i{width:7px;height:7px;border-radius:2px;background:var(--c);flex:none}
+  .group-label span{margin-left:auto;font-weight:600;color:var(--faint);letter-spacing:0}
+
+  /* ---------- card ---------- */
+  .card{
+    background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--c);
+    border-radius:10px;padding:10px 11px 9px;box-shadow:0 1px 2px rgba(16,24,40,.05);
+    cursor:pointer;transition:border-color .15s,box-shadow .15s,transform .12s,opacity .15s;
+  }
+  .card:hover{border-color:var(--line-strong);box-shadow:0 6px 16px -10px rgba(16,24,40,.35);transform:translateY(-1px)}
+  .card:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+  .card.dragging{opacity:.4;transform:none}
+  .card.dim{opacity:.25}
+  .card.st-done{border-left-color:color-mix(in srgb,var(--c) 55%, #fff)}
+  .card-top{display:flex;align-items:center;gap:6px;min-height:20px}
+  .card-top .avatar{width:19px;height:19px;font-size:7.5px;margin-left:auto}
+  .card h4{
+    margin:6px 0 8px;font-size:12.8px;line-height:1.4;font-weight:600;color:#101828;
+    display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;
+  }
+  .card.st-done h4{color:#344054}
+  .card-foot{display:flex;align-items:center;gap:7px;min-width:0;font-size:10.5px;color:var(--muted)}
+  .ev{display:flex;align-items:center;gap:5px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ev svg{width:10px;height:10px;flex:none;color:var(--faint)}
+  .wtag{font-size:9.5px;font-weight:700;color:var(--text-2);background:#f1f5f9;border:1px solid var(--line);border-radius:4px;padding:1px 5px;flex:none}
+
+  .pill{
+    display:inline-flex;align-items:center;gap:4px;flex:none;
+    font-size:8.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;
+    padding:2px 6px;border-radius:99px;white-space:nowrap;
+  }
+  .pill.done{background:var(--done-soft);color:var(--done)}
+  .pill.doing{background:var(--doing-soft);color:var(--doing)}
+  .pill.todo{background:var(--todo-soft);color:var(--todo)}
+  .pill.blocked{background:var(--blocked-soft);color:var(--blocked)}
+  .pill.track{
+    background:var(--surface-2);border:1px solid var(--line);color:var(--text-2);
+    text-transform:none;letter-spacing:0;font-weight:600;font-size:9.5px;padding:2px 7px 2px 5px;
+  }
+  .pill.track i{width:7px;height:7px;border-radius:2px;background:var(--c);flex:none}
+  .checkmark{
+    display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;flex:none;
+    background:var(--done-soft);color:var(--done);font-size:9.5px;font-weight:800;
+  }
+
+  .empty{display:flex;align-items:center;justify-content:center;min-height:56px;border:1px dashed var(--line-strong);border-radius:9px;color:var(--faint);font-size:11px}
+
+  /* ---------- drawer ---------- */
+  .scrim{position:fixed;inset:0;z-index:60;background:rgba(15,23,42,.35);opacity:0;pointer-events:none;transition:opacity .2s}
+  .scrim.on{opacity:1;pointer-events:auto}
+  .drawer{
+    position:fixed;top:0;right:0;bottom:0;z-index:70;width:min(440px,94vw);background:#fff;
+    border-left:1px solid var(--line);box-shadow:-24px 0 60px -30px rgba(15,23,42,.45);
+    transform:translateX(104%);transition:transform .26s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column;
+  }
+  .drawer.on{transform:none}
+  .drawer-head{display:flex;align-items:flex-start;gap:12px;padding:16px 18px 14px;border-bottom:1px solid var(--line)}
+  .drawer-head .swatch{width:4px;align-self:stretch;border-radius:99px;background:var(--c,var(--blue))}
+  .drawer-head h3{margin:0;font-size:15px;letter-spacing:-.01em;line-height:1.35}
+  .drawer-head p{margin:4px 0 0;font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;font-weight:600}
+  .drawer-head .x{margin-left:auto}
+  .drawer-body{padding:14px 18px;overflow-y:auto;display:flex;flex-direction:column;gap:12px;background:#fcfcfd}
+  .ro-note{display:none;font-size:11.5px;color:var(--blue);background:var(--blue-soft);border:1px solid var(--blue-line);border-radius:8px;padding:8px 10px}
+  body.ro .ro-note{display:block}
+  .field{display:flex;flex-direction:column;gap:5px}
+  .field label{font-size:9.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+  .field input,.field select,.field textarea{
+    appearance:none;width:100%;background:#fff;border:1px solid var(--line);color:var(--text);
+    font:inherit;font-size:13px;padding:8px 10px;border-radius:8px;outline:none;transition:.15s;resize:vertical;
+  }
+  .field textarea{line-height:1.5}
+  .field input:focus,.field select:focus,.field textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(37,99,235,.12)}
+  .field input:disabled,.field select:disabled,.field textarea:disabled{background:#f8fafc;color:var(--text-2)}
+  .field select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 15px) 50%,calc(100% - 10px) 50%;background-size:5px 5px,5px 5px;background-repeat:no-repeat;padding-right:28px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .drawer-foot{margin-top:auto;padding:12px 18px 16px;border-top:1px solid var(--line);display:flex;gap:8px;background:#fff}
+  .drawer-foot .danger{margin-right:auto;color:var(--blocked);border-color:#fecaca;background:#fff}
+  .drawer-foot .danger:hover{background:var(--blocked-soft)}
+  .link-row{display:flex;gap:7px}
+  .link-row input{flex:1}
+  body.ro .addbtn,body.ro .col-add,body.ro #addBtn,body.ro #importBtn{display:none!important}
+
+  /* ---------- footer ---------- */
+  footer{display:flex;gap:10px;flex-wrap:wrap;align-items:center;color:var(--muted);font-size:11.5px;border-top:1px solid var(--line);margin-top:10px;padding:16px 0 6px}
+  footer b{color:var(--text-2)}
+  .kbd{font-family:var(--mono);font-size:10px;border:1px solid var(--line);border-bottom-width:2px;background:#fff;padding:1px 5px;border-radius:5px;color:var(--text-2)}
+  .sep{width:3px;height:3px;border-radius:50%;background:var(--faint)}
+
+  /* ---------- dialogs / toast ---------- */
+  dialog{border:1px solid var(--line);border-radius:14px;background:#fff;color:var(--text);max-width:560px;width:calc(100% - 32px);padding:0;box-shadow:0 30px 70px -40px rgba(15,23,42,.5)}
+  dialog::backdrop{background:rgba(15,23,42,.4)}
+  .dlg-head{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
+  .dlg-head b{font-size:14px}
+  .dlg-body{padding:16px;font-size:12.8px;line-height:1.62;color:var(--text-2);display:flex;flex-direction:column;gap:12px}
+  .dlg-body h4{margin:0 0 4px;font-size:12px;color:var(--text)}
+  .dlg-body ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
+  .dlg-body code{font-family:var(--mono);font-size:11px;background:#f1f5f9;padding:1px 5px;border-radius:4px;color:var(--text)}
+  .celllist{display:flex;flex-direction:column;gap:6px}
+  .row-card{
+    display:flex;align-items:center;gap:9px;width:100%;text-align:left;background:#fff;border:1px solid var(--line);
+    border-radius:8px;padding:8px 10px;color:var(--text);font-size:12.3px;cursor:pointer;transition:.15s;
+  }
+  .row-card:hover{background:var(--surface-2);border-color:var(--line-strong)}
+  .row-card .t{flex:1;line-height:1.3;font-weight:550}
+  .toast{
+    position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);z-index:90;background:#0f172a;color:#fff;
+    padding:9px 15px;border-radius:9px;font-size:12.5px;box-shadow:0 16px 40px -18px rgba(15,23,42,.6);
+    opacity:0;pointer-events:none;transition:.2s;
+  }
+  .toast.on{opacity:1;transform:translate(-50%,0)}
+
+  /* ---------- responsive ---------- */
+  @media (max-width:720px){
+    .actions .lbl{display:none}
+  }
+  @media (max-width:1180px){
+    .page-head{grid-template-columns:minmax(0,1fr) 250px;gap:24px}
+    .kpis{padding-left:0;border-left:0;width:100%}
+  }
+  @media (max-width:900px){
+    .brand span{display:none}
+    .page-head{grid-template-columns:1fr;gap:18px}
+    .summary{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:10px}
+    .minis{display:contents}
+    .mini{display:flex;flex-direction:column;justify-content:center}
+    .open-rows{grid-template-columns:1fr}
+    .toolbar .count{display:none}
+  }
+  @media (max-width:560px){
+    .brand span{display:none}
+    .summary{grid-template-columns:1fr 1fr}
+    .overall{grid-column:1/-1}
+    .board[data-view="week"]{grid-auto-columns:minmax(240px,85vw)}
+    .board[data-view="track"],.board[data-view="status"]{grid-auto-columns:minmax(260px,85vw)}
+  }
+</style>
+</head>
+<body>
+
+<header class="appbar">
+  <div class="logo">CC</div>
+  <div class="brand">
+    <b>CalCompute · Equity Access</b>
+    <span>PIL Team Project · Carnegie Mellon · Fall 2026</span>
+  </div>
+  <div class="actions">
+    <button class="btn" id="exportBtn" title="Export board as JSON">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>
+      <span class="lbl">Export</span>
+    </button>
+    <button class="btn" id="importBtn" title="Import board JSON">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 15V3M7 8l5-5 5 5M4 21h16"/></svg>
+      <span class="lbl">Import</span>
+    </button>
+    <button class="btn" id="roBtn" aria-pressed="false" title="Toggle read-only partner view">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+      <span class="lbl">Partner view</span>
+    </button>
+    <button class="btn primary" id="addBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
+      <span>New card</span>
+    </button>
+    <button class="btn icon" id="helpBtn" title="How this board works">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.4v.3"/><circle cx="12" cy="17" r=".7" fill="currentColor" stroke="none"/></svg>
+    </button>
+  </div>
+</header>
+
+<main class="page">
+  <section class="page-head">
+    <div>
+      <div class="eyebrow">Policy Innovation Lab · Carnegie Mellon · Fall 2026</div>
+      <h1>Building an equitable access framework for CalCompute.</h1>
+      <p class="lede">Six weeks of research, interviews and prototyping, mapped end to end — who needs public compute, why, and how California should decide.</p>
+      <div class="facts">
+        <div class="people" id="people"></div>
+        <div class="kpis" id="kpis"></div>
+      </div>
+    </div>
+    <div class="summary">
+      <div class="overall">
+        <div class="overall-top"><span>Overall shipped</span><b id="overallPct">0%</b></div>
+        <div class="bar ok"><i id="overallBar" style="width:0%"></i></div>
+        <div class="overall-sub"><span id="overallSub">0 of 0 cards</span><span id="overallWeeks">6 weeks</span></div>
+      </div>
+      <div class="minis">
+        <div class="mini doing"><b id="miniDoing">0</b><span>In flight</span></div>
+        <div class="mini queued"><b id="miniQueued">0</b><span>Queued</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="focus" id="focus">
+    <div class="focus-head">
+      <div>
+        <div class="kicker"><i></i> This week</div>
+        <h2 id="focusTitle">—</h2>
+        <div class="focus-sub" id="focusSub">—</div>
+      </div>
+      <div class="focus-right">
+        <div class="focus-pct" id="focusPct">0%</div>
+        <div class="focus-meta" id="focusMeta">—</div>
+      </div>
+    </div>
+    <div class="bar"><i id="focusBar" style="width:0%"></i></div>
+    <div class="open-rows" id="openRows"></div>
+  </section>
+
+  <div class="toolbar">
+    <div class="tabs" role="tablist" aria-label="Board view">
+      <button role="tab" data-view="week" aria-selected="true">By week</button>
+      <button role="tab" data-view="track" aria-selected="false">By track</button>
+      <button role="tab" data-view="status" aria-selected="false">By status</button>
+    </div>
+    <div class="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="search" placeholder="Search cards, evidence, notes…" autocomplete="off" />
+    </div>
+    <div class="chips" id="teamChips"></div>
+    <div class="count" id="countLabel">—</div>
+  </div>
+
+  <div class="board" id="board" data-view="week"></div>
+
+  <footer>
+    <span>Seeded from the <b>PIL Team Project: CalCompute</b> Drive — 6 sprint plans, retros, research docs.</span>
+    <span class="sep"></span>
+    <span><b id="footerCount">58 cards</b> · drag to move · click to edit</span>
+    <span class="sep"></span>
+    <span id="saveState">Edits save in this browser</span>
+    <span class="sep"></span>
+    <span id="hint">Click a card to edit · <span class="kbd">Esc</span> to close</span>
+  </footer>
+</main>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-hidden="true" aria-label="Card editor">
+  <form id="cardForm">
+    <div class="drawer-head">
+      <div class="swatch" id="drawerSwatch"></div>
+      <div>
+        <h3 id="drawerTitle">Card</h3>
+        <p id="drawerSub">Edit</p>
+      </div>
+      <button type="button" class="btn icon x" id="closeDrawer" aria-label="Close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="drawer-body">
+      <div class="ro-note">Partner view — read only. Turn off “Partner view” to edit.</div>
+      <div class="field">
+        <label for="f-title">Task</label>
+        <input id="f-title" name="title" required maxlength="140" placeholder="What got done / what's next?" />
+      </div>
+      <div class="grid2">
+        <div class="field">
+          <label for="f-lane">Track</label>
+          <select id="f-lane" name="lane"></select>
+        </div>
+        <div class="field">
+          <label for="f-week">Week</label>
+          <select id="f-week" name="week"></select>
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="field">
+          <label for="f-status">Status</label>
+          <select id="f-status" name="status">
+            <option value="todo">Queued</option>
+            <option value="doing">In progress</option>
+            <option value="blocked">Blocked</option>
+            <option value="done">Done</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="f-owner">Owner</label>
+          <select id="f-owner" name="owner"></select>
+        </div>
+      </div>
+      <div class="field">
+        <label for="f-evidence">Evidence / artifact</label>
+        <input id="f-evidence" name="evidence" maxlength="140" placeholder="e.g. Sprint retro — Week 3" />
+      </div>
+      <div class="field">
+        <label for="f-url">Evidence link (optional)</label>
+        <div class="link-row">
+          <input id="f-url" name="url" type="url" placeholder="https://docs.google.com/…" />
+          <a class="btn" id="openLink" target="_blank" rel="noopener">Open</a>
+        </div>
+      </div>
+      <div class="field">
+        <label for="f-ac">Acceptance criteria</label>
+        <textarea id="f-ac" name="ac" rows="2" placeholder="What “done” means"></textarea>
+      </div>
+      <div class="field">
+        <label for="f-notes">Notes &amp; retro quote</label>
+        <textarea id="f-notes" name="notes" rows="3" placeholder="Context, blockers, partner feedback…"></textarea>
+      </div>
+    </div>
+    <div class="drawer-foot">
+      <button type="button" class="btn danger" id="deleteBtn">Delete</button>
+      <button type="button" class="btn" id="cancelBtn">Cancel</button>
+      <button type="submit" class="btn primary" id="saveBtn">Save card</button>
+    </div>
+  </form>
+</aside>
+
+<div class="toast" id="toast"></div>
+<input type="file" id="importFile" accept="application/json,.json" hidden />
+
+<dialog id="helpDlg">
+  <div class="dlg-head">
+    <b>How this board works</b>
+    <button class="btn icon" style="margin-left:auto" id="helpClose" aria-label="Close">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+  <div class="dlg-body">
+    <div>
+      <h4>Reading the board</h4>
+      <ul>
+        <li><b>By week</b> — one column per sprint (W1–W6), cards grouped by track. The blue column is the current week.</li>
+        <li><b>By track</b> — Research, Product, Partner, Ops, Presentation.</li>
+        <li><b>By status</b> — Queued, In progress, Blocked, Done.</li>
+        <li>Every card shows its status and owner; click it for evidence, acceptance criteria and notes.</li>
+      </ul>
+    </div>
+    <div>
+      <h4>Editing</h4>
+      <ul>
+        <li>Click a card to edit; drag it to another week / track / status column.</li>
+        <li><b>New card</b> adds one. Edits autosave to this browser (<code>localStorage</code>).</li>
+        <li><b>Export</b> downloads the whole board as JSON — your portable source of truth.</li>
+        <li><b>Partner view</b> hides all editing for clean screenshots.</li>
+      </ul>
+    </div>
+    <div>
+      <h4>Giving the partner &amp; professor access</h4>
+      <ul>
+        <li><b>View-only:</b> publish this page to GitHub Pages — anyone with the link can read it.</li>
+        <li><b>Shared editing:</b> Google Sheet + Apps Script, so Drive sharing controls who can edit.</li>
+        <li><b>Accounts &amp; roles:</b> Firebase or Supabase sign-in.</li>
+      </ul>
+    </div>
+    <div>
+      <h4>Source</h4>
+      <ul>
+        <li>Cards seeded from Sprint 1–6 plans &amp; retros, Project Overview, MVP Planning, User Research Findings and the 11/18 meeting notes.</li>
+        <li>Source docs have conflicting sprint dates, so weeks are normalised (Oct 27 → Dec 7).</li>
+      </ul>
+    </div>
+  </div>
+</dialog>
+
+<script>
+/* ============================================================
+   DATA
+   ============================================================ */
+const VERSION = 4;
+const STORE = 'calcompute.board.v' + VERSION;
+
+const LANES = {
+  research: { name: 'Research',            color: '#22d3ee' },
+  product:  { name: 'Product & Prototype', color: '#a78bfa' },
+  partner:  { name: 'Partner & Stakeholders', color: '#fb923c' },
+  ops:      { name: 'Ops & Delivery',      color: '#7c8db5' },
+  comms:    { name: 'Presentation & Handoff', color: '#34d399' }
+};
+const LANE_ORDER = ['research','product','partner','ops','comms'];
+
+const OWNERS = {
+  all:      { name: 'Whole team', initials: 'ALL', color: '#cbd5e1' },
+  kampe:    { name: 'Kampe Rushoka', initials: 'KR', color: '#f472b6' },
+  jiaxiao:  { name: 'Jiaxiao Mu', initials: 'JM', color: '#38bdf8' },
+  fernando: { name: 'Fernando R. Rosario', initials: 'FR', color: '#fbbf24' }
+};
+
+const WEEKS = [
+  { id:'w1', label:'W1', range:'Oct 27 – Nov 2', theme:'Foundations & team setup', sprint:'Sprint 1' },
+  { id:'w2', label:'W2', range:'Nov 3 – 9',      theme:'Partner alignment & literature', sprint:'Sprint 2' },
+  { id:'w3', label:'W3', range:'Nov 10 – 16',    theme:'Interviews & synthesis', sprint:'Sprint 3' },
+  { id:'w4', label:'W4', range:'Nov 17 – 23',    theme:'Scale research, narrow scope', sprint:'Sprint 4' },
+  { id:'w5', label:'W5', range:'Nov 24 – 30',    theme:'Prototype, demo & MVP', sprint:'Sprint 5–6' },
+  { id:'w6', label:'W6', range:'Dec 1 – 7',      theme:'Presentation & final touches', sprint:'Sprint 6' }
+];
+
+const STATUS = { todo:'Queued', doing:'In progress', blocked:'Blocked', done:'Done' };
+
+const D = id => 'https://docs.google.com/document/d/' + id + '/edit';
+const F = id => 'https://drive.google.com/drive/folders/' + id;
+
+const SEED = {
+  version: VERSION,
+  meta: {
+    title: 'CalCompute · Equity Access',
+    partner: 'CalCompute Consortium (Vashishth Doshi, Daniel, Anthony)',
+    updated: '2026-12-06',
+    kpis: [
+      { label: 'Interviews', value: '8' },
+      { label: 'Outreach',   value: '20+' },
+      { label: 'Orgs mapped', value: '100' },
+      { label: 'Dimensions', value: '4' }
+    ]
+  },
+  cards: [
+    /* ---------------- W1 ---------------- */
+    { id:'c01', title:'Team charter & community guidelines', lane:'ops', week:'w1', status:'done', owner:'all',
+      evidence:'Sprint 1 plan', ac:'Written norms agreed by all three members.',
+      notes:'Working agreements, meeting cadence and communication channels set up in week one.' },
+    { id:'c02', title:'Roles & responsibilities assigned', lane:'ops', week:'w1', status:'done', owner:'all',
+      evidence:'Project Overview / Read me', url:D('1EWKROzHhoFNUqfWr-ILEXJstyQ3wqhUJ12DRn5E67dE'),
+      ac:'Secretary, Comms, QA owners named.',
+      notes:'KR — Secretary & analysis · JM — Deliverables & QA · FR — Communications & logistics.' },
+    { id:'c03', title:'Google Drive workspace + WhatsApp channel', lane:'ops', week:'w1', status:'done', owner:'kampe',
+      evidence:'Drive: PIL Team Project', notes:'Single shared workspace so partner and TAs can follow along.' },
+    { id:'c04', title:'Sprint 1 plan & retro documents', lane:'ops', week:'w1', status:'done', owner:'kampe',
+      evidence:'Sprint retro — Week 1', url:D('1ScCYUjaMdZXPA_7sAx8bqOudb6Fz68eC1dIKWBBdpCo'),
+      notes:'Retro: strong communication, but needed deeper research from everyone.' },
+    { id:'c05', title:'Research question drafted & agreed', lane:'research', week:'w1', status:'done', owner:'jiaxiao',
+      evidence:'Project Overview', url:D('1EWKROzHhoFNUqfWr-ILEXJstyQ3wqhUJ12DRn5E67dE'),
+      ac:'One question the whole team can defend.',
+      notes:'“How might California design an equitable and inclusive access framework for CalCompute…?”' },
+    { id:'c06', title:'Project Overview v1', lane:'research', week:'w1', status:'done', owner:'all',
+      evidence:'Project Overview / Read me', url:D('1EWKROzHhoFNUqfWr-ILEXJstyQ3wqhUJ12DRn5E67dE'),
+      notes:'Problem, stakeholders, opportunities, risks and initial allocation ideas.' },
+    { id:'c07', title:'Draft research plan + interview guide', lane:'research', week:'w1', status:'done', owner:'fernando',
+      evidence:'Draft: User Research Plan', url:D('1dAE_uMMBBQ5U7vSkZvUBYo_kO6BwfLyzdHCgRIo0Lt0') },
+    { id:'c08', title:'Partner outreach: folder access + intro to Vashishth', lane:'partner', week:'w1', status:'done', owner:'fernando',
+      evidence:'Email thread with Vashishth', notes:'First contact with the consortium; access and cadence agreed.' },
+    { id:'c09', title:'Assignment 2 submitted', lane:'comms', week:'w1', status:'done', owner:'jiaxiao',
+      evidence:'Canvas · Assignment 2', ac:'QA pass on all documents before submission.' },
+
+    /* ---------------- W2 ---------------- */
+    { id:'c10', title:'15 questions for Vashishth → top 6 selected', lane:'partner', week:'w2', status:'done', owner:'all',
+      evidence:'First Interview Questions', url:D('1y70zYe1bV8CxD0jnvYArl48C0X3Nyk4hU8SWjJwDXhk') },
+    { id:'c11', title:'Partner meeting with Vashishth', lane:'partner', week:'w2', status:'done', owner:'fernando',
+      evidence:'First meeting with Vashishth', url:D('1i-UXRhtzTHybfH7mPBFsqTXg-giSucOCMrBkpROy58c'),
+      notes:'Clarified membership criteria and the need for a standardised, equitable rubric.' },
+    { id:'c12', title:'Institutional survey — first feedback round', lane:'partner', week:'w2', status:'done', owner:'all',
+      evidence:'Feedback for survey', url:D('12mGR0Fo9fd9rlI0ap8VLj7Jtc-L46KF9CpG1FPR0stg'),
+      notes:'Suggested more inclusive questions so the survey can be analysed by access barriers.' },
+    { id:'c13', title:'Literature review — B · Cost & funding', lane:'research', week:'w2', status:'done', owner:'kampe',
+      evidence:'B - Cost & Funding', url:D('1evDT7xRMme6mj45LM4TP_rgRcUVpjPMD71QTNDlxMMA') },
+    { id:'c14', title:'Literature review — C · Governance', lane:'research', week:'w2', status:'done', owner:'kampe',
+      evidence:'C - Governance', url:D('1CIpbQUyXQsC06mzdQm_0JDw0P-jgCn9K5rMdZ1gNZZo') },
+    { id:'c15', title:'Literature review — D · Use parameters', lane:'research', week:'w2', status:'done', owner:'jiaxiao',
+      evidence:'D - Use Parameters', url:D('1el4_BX32b6mM1qm4dkNCoMsZ-oBvYvKEO-d7TcfSkuQ') },
+    { id:'c16', title:'Literature review — E · Workforce', lane:'research', week:'w2', status:'done', owner:'fernando',
+      evidence:'E - Workforce', url:D('1dN5M0vHwPpZtzkSZ6onnI-f8k-6x3YLOgHMDzXvigDI') },
+    { id:'c17', title:'Literature review — F · Partnerships', lane:'research', week:'w2', status:'done', owner:'kampe',
+      evidence:'F - Partnerships', url:D('1gdjZBfymzOh94aq1wLusNrp7gOvmjqSgx9YfO19rbak') },
+    { id:'c18', title:'Official User Research Plan', lane:'research', week:'w2', status:'done', owner:'all',
+      evidence:'Official User Research Plan', url:D('1LvlH7IGBTfJWQwV5uOeczZpxFIb-ICMZQSAu16E1kfU'),
+      ac:'Recruitment strategy, personas, interview guides, email scripts.' },
+    { id:'c19', title:'3 target personas defined', lane:'research', week:'w2', status:'done', owner:'fernando',
+      evidence:'Official User Research Plan', notes:'Academics / public researchers · public managers · social entrepreneurs & NGOs.' },
+    { id:'c20', title:'Assignment 3 submitted', lane:'comms', week:'w2', status:'done', owner:'jiaxiao',
+      evidence:'Week 3 Assignment', url:D('1cRPLX2kynndz0XkuUkythF0qoxFvK5oEhHBOXUNC6cc') },
+
+    /* ---------------- W3 ---------------- */
+    { id:'c21', title:'Grand meeting with CalCompute + survey feedback presented', lane:'partner', week:'w3', status:'done', owner:'all',
+      evidence:'Team Meeting 11/18', url:D('1euPI1tLrkM3i99ehP05PKfdBc3GLSI8odRlOzLZD4rc'),
+      notes:'Presented concrete survey edits and why each question mattered.' },
+    { id:'c22', title:'Follow-up partner meeting (Vashishth & Daniel)', lane:'partner', week:'w3', status:'done', owner:'kampe',
+      evidence:'11/13 meeting notes', url:D('1OAHOsiNQlu4bytVsCf7FdshdGwMeRekJ2yYhhlgtH00') },
+    { id:'c23', title:'Outreach: 14 contacts, 4 interviews booked', lane:'research', week:'w3', status:'done', owner:'fernando',
+      evidence:'Sprint retro — Week 3', url:D('1xAjhSpWjg2z4QJvuogNN-BOxYfn4znFs5QSQHHUveBo') },
+    { id:'c24', title:'Interviews: 2 AI students (compute experience)', lane:'research', week:'w3', status:'done', owner:'fernando',
+      evidence:'Sprint retro — Week 3', notes:'Early signal: compute skills gap is as real as the compute gap.' },
+    { id:'c25', title:'Synthesis report v1 — themes, PII scrubbed', lane:'research', week:'w3', status:'done', owner:'kampe',
+      evidence:'Synthesis report', url:D('1fPsXyMMWfz8d0Qu5V53uCfLW05fppuShr0341t61bxA'),
+      ac:'No personally identifiable information.' },
+    { id:'c26', title:'Interview guide updated from learnings', lane:'research', week:'w3', status:'done', owner:'kampe',
+      evidence:'User Research Interview Qns', url:D('1sunVZyRAM7F4SmDNvNt-_UW8Bw_xYJBLmxz2AzeXibA') },
+    { id:'c27', title:'Prototype directions: directory / pop-up / matrix', lane:'product', week:'w3', status:'done', owner:'all',
+      evidence:'Prototype Idea 2 doc', url:D('1eVp7wXxMY5Ph1lPYCLxF8CGjQdwqu2Me6Qc6E-cTNKI') },
+    { id:'c28', title:'Kanban v1 + weekly report to partner', lane:'ops', week:'w3', status:'done', owner:'fernando',
+      evidence:'frocharo.github.io/pil-calcompute' },
+    { id:'c29', title:'Drive reorganized by sprint', lane:'ops', week:'w3', status:'done', owner:'kampe',
+      evidence:'PIL Team Project Drive', url:F('1b3yan_JJ1BYplm1rI4fmmjA6mMITqHOv') },
+
+    /* ---------------- W4 ---------------- */
+    { id:'c30', title:'Outreach scaled to 20+ people', lane:'research', week:'w4', status:'done', owner:'fernando',
+      evidence:'Sprint retro — Week 4', url:D('1Idt5UF1pg1rgJXX5BJ818hHDBBWRZhpUy4b0h0GM8Ms') },
+    { id:'c31', title:'7 interviews completed', lane:'research', week:'w4', status:'done', owner:'all',
+      evidence:'Sprint retro — Week 4',
+      notes:'CMU students (UG → PhD) plus a consortium member; 8 total including Ruby Guillen.' },
+    { id:'c32', title:'Research question narrowed', lane:'research', week:'w4', status:'done', owner:'jiaxiao',
+      evidence:'Sprint retro — Week 4', notes:'Interviews pushed us from “access in general” to prioritising under-resourced institutions.' },
+    { id:'c33', title:'Overview updated: audience, HMW, journey map', lane:'research', week:'w4', status:'done', owner:'fernando',
+      evidence:'Project Overview / Read me', url:D('1EWKROzHhoFNUqfWr-ILEXJstyQ3wqhUJ12DRn5E67dE') },
+    { id:'c34', title:'Prototype demo v0', lane:'product', week:'w4', status:'done', owner:'jiaxiao',
+      evidence:'Sprint retro — Week 4' },
+    { id:'c35', title:'Directory schema: academics / NGOs / entrepreneurs', lane:'product', week:'w4', status:'done', owner:'jiaxiao',
+      evidence:'potential users directory.xlsx', url:'https://docs.google.com/spreadsheets/d/1kUopNd6rsNeqtvCIJw06wipsHZczDl7k/edit',
+      notes:'Name, institution, email, field, service, price — the seed of the Explorer.' },
+    { id:'c36', title:'Survey feedback delivered to Daniel', lane:'partner', week:'w4', status:'done', owner:'jiaxiao',
+      evidence:'[New] Feedback for Survey.xlsx', url:'https://docs.google.com/spreadsheets/d/10HaZtrq6t1HiLgIgUgdfJ002cap8WjqX/edit' },
+    { id:'c37', title:'Sprint 4 plan + retro', lane:'ops', week:'w4', status:'done', owner:'jiaxiao',
+      evidence:'Sprint retro — Week 4', url:D('1Idt5UF1pg1rgJXX5BJ818hHDBBWRZhpUy4b0h0GM8Ms') },
+    { id:'c38', title:'TA & professor access check', lane:'ops', week:'w4', status:'done', owner:'kampe',
+      evidence:'Sprint 4 plan', notes:'Verified TAs and professors can open every file directly.' },
+
+    /* ---------------- W5 ---------------- */
+    { id:'c39', title:'Ruby Guillen interview (consortium)', lane:'research', week:'w5', status:'done', owner:'all',
+      evidence:'Sprint retro — Week 5', url:D('1bgA8yICJEuYASUfPorWhBVf_-9l0hkzpTKxFdlX7z6s'),
+      notes:'Grounded the framework: eligibility has to be defensible, not aspirational.' },
+    { id:'c40', title:'100 orgs mapped: NGOs, agencies, community colleges', lane:'research', week:'w5', status:'done', owner:'jiaxiao',
+      evidence:'potential users directory.xlsx', notes:'Users CalCompute would not have thought of on its own.' },
+    { id:'c41', title:'4 equity dimensions crystallized', lane:'product', week:'w5', status:'done', owner:'kampe',
+      evidence:'MVP Planning', url:D('10ur9RtCvd5nD7Og6wg84XLF9oWOnZ1ktx6GTr3fyz1o'),
+      notes:'Resource access · technical capacity · awareness of resources · public value.' },
+    { id:'c42', title:'Directory prototype + public demo link', lane:'product', week:'w5', status:'done', owner:'jiaxiao',
+      evidence:'Explorer V4 (HTML)', url:'https://drive.google.com/file/d/1u8EOTdMMAWHMphDMojlSynJqdo16gfwV/view' },
+    { id:'c43', title:'Explorer V4 / Blue builds', lane:'product', week:'w5', status:'done', owner:'jiaxiao',
+      evidence:'Explorer Blue (HTML)', url:'https://drive.google.com/file/d/1zgy_X2x0dxHQ0jhE0l3td8cG_SI1cLxU/view' },
+    { id:'c44', title:'Demo pack packaged for partners', lane:'product', week:'w5', status:'done', owner:'jiaxiao',
+      evidence:'Access Lab Demo Pack.zip', url:'https://drive.google.com/file/d/1EOt4onHi5AfWymgwsRoCZ6Zl-TJDv3a3/view',
+      ac:'One link, self-explanatory, shareable.' },
+    { id:'c45', title:'Partner meeting: Daniel, Vashishth, Anthony', lane:'partner', week:'w5', status:'done', owner:'kampe',
+      evidence:'Sprint 5 plan', notes:'Scope narrowed; matrix chosen over the pop-up as the lead concept.' },
+    { id:'c46', title:'Eligibility Matrix v1 (4 dimensions)', lane:'product', week:'w5', status:'done', owner:'kampe',
+      evidence:'Eligibility Matrix (PDF)', url:'https://drive.google.com/file/d/1MLydUTCUtQTx8GAp-fgSXZrDlt2KXPB2/view' },
+    { id:'c47', title:'5 priority user profiles', lane:'product', week:'w5', status:'done', owner:'all',
+      evidence:'User profiles doc', url:D('1ZAb3ghzroJv2vvKkUmYtGs-Ufu7QI228QqUopTfbCHA'),
+      notes:'Community college students · small NGOs · community college faculty · CSU students · small & local municipalities.' },
+    { id:'c48', title:'MVP Planning doc', lane:'product', week:'w5', status:'done', owner:'all',
+      evidence:'MVP Planning', url:D('10ur9RtCvd5nD7Og6wg84XLF9oWOnZ1ktx6GTr3fyz1o') },
+    { id:'c49', title:'Dec 1 deck drafted (4 sections)', lane:'comms', week:'w5', status:'done', owner:'all',
+      evidence:'PIL_Final_Calcompute (Slides)', notes:'Problem → research & findings → solution → next steps.' },
+    { id:'c50', title:'Rehearsal #1 (Nov 29)', lane:'comms', week:'w5', status:'done', owner:'all',
+      evidence:'Sprint 6 plan', ac:'Timing, handoffs and demo click-path rehearsed.' },
+    { id:'c51', title:'Kanban sync + Sprint 5 retro', lane:'ops', week:'w5', status:'done', owner:'fernando',
+      evidence:'Sprint retro — Week 5', url:D('1bgA8yICJEuYASUfPorWhBVf_-9l0hkzpTKxFdlX7z6s') },
+
+    /* ---------------- W6 (now) ---------------- */
+    { id:'c52', title:'Dec 1 final presentation delivered', lane:'comms', week:'w6', status:'done', owner:'all',
+      evidence:'PIL_Final_Calcompute (Slides)',
+      notes:'Delivered to CalCompute partners and faculty — the project’s main milestone.' },
+    { id:'c53', title:'Rehearsal #2 / live demo dry-run', lane:'comms', week:'w6', status:'done', owner:'all',
+      evidence:'Sprint 6 plan' },
+    { id:'c54', title:'Synthesize feedback: Vashishth, partners, Prof. Goranson', lane:'partner', week:'w6', status:'doing', owner:'fernando',
+      evidence:'Sprint 6 plan',
+      notes:'Collect reactions to the matrix, the 4 dimensions and the Explorer; decide what changes.' },
+    { id:'c55', title:'Sprint 6 retro + action items', lane:'ops', week:'w6', status:'doing', owner:'jiaxiao',
+      evidence:'Sprint 6 (in progress)', notes:'No retro doc in the Drive yet — the last gap in the sprint record.' },
+    { id:'c56', title:'Final handoff: engagement playbook', lane:'comms', week:'w6', status:'todo', owner:'kampe',
+      evidence:'MVP Planning · “to-do guide”',
+      notes:'Who to approach, how, and what to offer — the reusable artefact for CalCompute.' },
+    { id:'c57', title:'Final prototype polish from feedback', lane:'product', week:'w6', status:'todo', owner:'jiaxiao',
+      evidence:'Explorer Final (HTML)',
+      notes:'Plain-language pass, links for jargon, partner test with Ruby.' },
+    { id:'c58', title:'Drive + board archive for handoff', lane:'ops', week:'w6', status:'todo', owner:'fernando',
+      evidence:'All sprint folders',
+      notes:'Freeze permissions, ensure TAs/partner can open every final file.' }
+  ]
+};
+
+
+/* ============================================================
+   Light-theme app (v2)
+   ============================================================ */
+
+/* readable palette for the tracks / owners (overrides seed) */
+Object.assign(LANES.research, { color: '#0f766e' });
+Object.assign(LANES.product,  { color: '#6d28d9' });
+Object.assign(LANES.partner,  { color: '#c2410c' });
+Object.assign(LANES.ops,      { color: '#475569' });
+Object.assign(LANES.comms,    { color: '#047857' });
+Object.assign(OWNERS.all,      { color: '#e2e8f0' });
+Object.assign(OWNERS.kampe,    { color: '#be185d' });
+Object.assign(OWNERS.jiaxiao,  { color: '#0369a1' });
+Object.assign(OWNERS.fernando, { color: '#b45309' });
+
+const $  = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pct = (n, d) => d ? Math.round(n / d * 100) : 0;
+const nowWeek = WEEKS[WEEKS.length - 1].id;
+const ST_LABEL = { todo: 'Queued', doing: 'In progress', blocked: 'Blocked', done: 'Done' };
+const ST_ORDER = { doing: 0, blocked: 1, todo: 2, done: 3 };
+const byStatus = arr => [...arr].sort((a, b) => (ST_ORDER[a.status] ?? 9) - (ST_ORDER[b.status] ?? 9));
+const weekLabel = id => (WEEKS.find(w => w.id === id) || {}).label || '';
+const cardsIn = w => state.cards.filter(c => c.week === w);
+
+function clone(o) { return JSON.parse(JSON.stringify(o)); }
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORE);
+    if (!raw) return clone(SEED);
+    const s = JSON.parse(raw);
+    if (!s || !Array.isArray(s.cards) || s.version !== VERSION) return clone(SEED);
+    return s;
+  } catch (e) { return clone(SEED); }
+}
+let state = loadState();
+let ui = { view: 'week', team: 'all', q: '', readOnly: false, editing: null, defaults: null };
+
+function save() {
+  try {
+    localStorage.setItem(STORE, JSON.stringify(state));
+    $('#saveState').textContent = 'Saved ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  } catch (e) {
+    $('#saveState').textContent = 'Could not save locally';
+  }
+}
+
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('on');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.classList.remove('on'), 2000);
+}
+
+const uid = () => 'c' + Math.random().toString(36).slice(2, 8);
+
+/* ---------------- matching ---------------- */
+function matches(c) {
+  if (ui.team !== 'all' && c.owner !== ui.team && c.owner !== 'all') return false;
+  if (ui.q) {
+    const hay = [c.title, c.evidence, c.notes, c.ac, (LANES[c.lane] || {}).name, (OWNERS[c.owner] || {}).name]
+      .join(' ').toLowerCase();
+    if (!hay.includes(ui.q.toLowerCase())) return false;
+  }
+  return true;
+}
+
+function avatar(o, extra) {
+  const own = OWNERS[o] || OWNERS.all;
+  return `<span class="avatar ${o === 'all' ? 'all' : ''}" style="--o:${own.color}" title="${esc(own.name)}">${own.initials}</span>`;
+}
+
+/* ============================================================
+   HEADER + FOCUS
+   ============================================================ */
+function renderHeader() {
+  const total = state.cards.length;
+  const done = state.cards.filter(c => c.status === 'done').length;
+  const doing = state.cards.filter(c => c.status === 'doing').length;
+  const queued = state.cards.filter(c => c.status === 'todo' || c.status === 'blocked').length;
+  const p = pct(done, total);
+
+  $('#overallPct').textContent = p + '%';
+  $('#overallBar').style.width = p + '%';
+  $('#overallSub').textContent = `${done} of ${total} cards`;
+  $('#overallWeeks').textContent = `${WEEKS.length} weeks`;
+  $('#miniDoing').textContent = doing;
+  $('#miniQueued').textContent = queued;
+
+  $('#kpis').innerHTML = (state.meta && state.meta.kpis || []).map(k =>
+    `<div class="kpi"><b>${esc(k.value)}</b><span>${esc(k.label)}</span></div>`).join('');
+
+  $('#people').innerHTML = ['kampe', 'jiaxiao', 'fernando'].map(k => {
+    const o = OWNERS[k];
+    return `<span class="person">${avatar(k)}${esc(o.name)}</span>`;
+  }).join('');
+}
+
+function renderFocus() {
+  const w = WEEKS.find(x => x.id === nowWeek);
+  const cards = cardsIn(nowWeek);
+  const done = cards.filter(c => c.status === 'done').length;
+  const open = byStatus(cards.filter(c => c.status !== 'done'));
+  const p = pct(done, cards.length);
+
+  $('#focusTitle').textContent = `${w.label} · ${w.theme}`;
+  $('#focusSub').textContent = `${w.range} · ${w.sprint} · Dec 1 presentation week`;
+  $('#focusPct').textContent = p + '%';
+  $('#focusMeta').textContent = `${done} of ${cards.length} shipped · ${open.length} open`;
+  $('#focusBar').style.width = p + '%';
+
+  $('#openRows').innerHTML = open.length ? open.map(c =>
+    `<button class="open-row" data-open="${c.id}">
+       <span class="pill ${c.status}">${ST_LABEL[c.status]}</span>
+       <span class="t">${esc(c.title)}</span>
+       ${avatar(c.owner)}
+       <span class="go">›</span>
+     </button>`).join('')
+    : `<div class="open-empty">Everything in this sprint is shipped. 🎉</div>`;
+}
+
+function renderChips() {
+  const list = [['all', 'Everyone'], ...Object.entries(OWNERS).filter(([k]) => k !== 'all').map(([k, o]) => [k, o.name.split(' ')[0]])];
+  $('#teamChips').innerHTML = list.map(([k, label]) => `
+    <button class="chip-btn" data-team="${k}" aria-pressed="${ui.team === k}">
+      ${k === 'all' ? '' : avatar(k)}
+      ${esc(label)}
+    </button>`).join('');
+}
+
+/* ============================================================
+   BOARD
+   ============================================================ */
+function columns() {
+  if (ui.view === 'week') {
+    return WEEKS.map(w => {
+      const cards = cardsIn(w.id);
+      return {
+        key: w.id, title: w.label, sub: `${w.range} · ${w.sprint}`, theme: w.theme,
+        cards, now: w.id === nowWeek
+      };
+    });
+  }
+  if (ui.view === 'track') {
+    return LANE_ORDER.map(l => {
+      const cards = state.cards.filter(c => c.lane === l);
+      const done = cards.filter(c => c.status === 'done').length;
+      return {
+        key: l, title: LANES[l].name, sub: `${done} of ${cards.length} done`,
+        cards, color: LANES[l].color
+      };
+    });
+  }
+  return ['todo', 'doing', 'blocked', 'done'].map(s => {
+    const cards = state.cards.filter(c => c.status === s);
+    return { key: s, title: ST_LABEL[s], sub: `${cards.length} card${cards.length === 1 ? '' : 's'}`, cards };
+  });
+}
+
+function cardHTML(c) {
+  const lane = LANES[c.lane] || LANES.ops;
+  const dim = matches(c) ? '' : ' dim';
+  const isStatusView = ui.view === 'status';
+  const top = isStatusView
+    ? `<span class="pill track" style="--c:${lane.color}"><i></i>${esc(lane.name)}</span>`
+    : (c.status === 'done'
+        ? `<span class="checkmark" title="Done">✓</span>`
+        : `<span class="pill ${c.status}">${ST_LABEL[c.status]}</span>`);
+  const foot = isStatusView
+    ? `<span class="wtag">${weekLabel(c.week)}</span>`
+    : '';
+  return `<article class="card st-${c.status}${dim}" data-id="${c.id}" tabindex="0" role="button"
+      draggable="${!ui.readOnly}" style="--c:${lane.color}">
+    <div class="card-top">${top}${avatar(c.owner)}</div>
+    <h4>${esc(c.title)}</h4>
+    <div class="card-foot">
+      ${foot}
+      <span class="ev" title="${esc(c.evidence || '')}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h10l6 6v8H4z"/><path d="M14 5v6h6"/></svg>
+        ${esc(c.evidence || 'No artifact linked')}
+      </span>
+    </div>
+  </article>`;
+}
+
+function groupBody(cards) {
+  return LANE_ORDER.map(l => {
+    const cs = byStatus(cards.filter(c => c.lane === l));
+    if (!cs.length) return '';
+    const lane = LANES[l];
+    return `<div class="group">
+      <div class="group-label" style="--c:${lane.color}"><i></i>${esc(lane.name)}<span>${cs.length}</span></div>
+      ${cs.map(cardHTML).join('')}
+    </div>`;
+  }).join('');
+}
+
+function columnHTML(col) {
+  const total = col.cards.length;
+  const done = col.cards.filter(c => c.status === 'done').length;
+  const p = pct(done, total);
+  const body = total
+    ? (ui.view === 'week' ? groupBody(col.cards) : byStatus(col.cards).map(cardHTML).join(''))
+    : `<div class="empty">Drop cards here</div>`;
+  return `<section class="column ${col.now ? 'now' : ''}" style="--col:${col.color || 'var(--blue)'}">
+    <header class="col-head">
+      <div class="col-title">
+        ${col.now ? `<span class="now-badge">This week</span>` : ''}
+        <span class="name">${esc(col.title)}</span>
+        <span class="count">${total}</span>
+      </div>
+      <div class="col-sub">${esc(col.sub)}</div>
+      ${col.theme ? `<div class="col-theme">${esc(col.theme)}</div>` : ''}
+      <div class="col-prog">
+        <div class="bar"><i style="width:${p}%"></i></div>
+        <span>${done}/${total} done</span>
+      </div>
+    </header>
+    <div class="col-body" data-type="${ui.view}" data-key="${col.key}">${body}</div>
+    <div class="col-add"><button class="addbtn" data-add data-key="${col.key}">+ Add card</button></div>
+  </section>`;
+}
+
+function renderBoard() {
+  const board = $('#board');
+  board.dataset.view = ui.view;
+  const cols = columns();
+  board.innerHTML = cols.map(columnHTML).join('');
+  const done = state.cards.filter(c => c.status === 'done').length;
+  const over = board.scrollWidth > board.clientWidth + 4;
+  $('#countLabel').textContent = `${state.cards.length} cards · ${done} done` + (over ? ' · scroll →' : '');
+  $('#footerCount').textContent = `${state.cards.length} cards`;
+}
+
+function render() {
+  document.body.classList.toggle('ro', ui.readOnly);
+  $('#roBtn').setAttribute('aria-pressed', ui.readOnly ? 'true' : 'false');
+  $$('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.view === ui.view ? 'true' : 'false'));
+  renderHeader();
+  renderFocus();
+  renderChips();
+  renderBoard();
+  $('#hint').innerHTML = ui.readOnly
+    ? 'Read-only partner view · <span class="kbd">Esc</span> to close'
+    : 'Click a card to edit · drag to move · <span class="kbd">Esc</span> to close';
+}
+
+/* ============================================================
+   DRAWER
+   ============================================================ */
+function fillSelect(el, items) {
+  el.innerHTML = items.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('');
+}
+
+function openDrawer(id, defaults) {
+  const isNew = !id;
+  const c = isNew
+    ? { id: '', title: '', lane: (defaults && defaults.lane) || 'research', week: (defaults && defaults.week) || nowWeek,
+        status: (defaults && defaults.status) || 'todo', owner: 'all', evidence: '', url: '', ac: '', notes: '' }
+    : state.cards.find(x => x.id === id);
+  if (!c) return;
+  ui.editing = isNew ? null : c.id;
+  ui.defaults = defaults || null;
+
+  fillSelect($('#f-lane'), LANE_ORDER.map(k => [k, LANES[k].name]));
+  fillSelect($('#f-week'), WEEKS.map(w => [w.id, `${w.label} · ${w.range}`]));
+  fillSelect($('#f-owner'), Object.entries(OWNERS).map(([k, o]) => [k, o.name]));
+
+  $('#f-title').value = c.title;
+  $('#f-lane').value = c.lane;
+  $('#f-week').value = c.week;
+  $('#f-status').value = c.status;
+  $('#f-owner').value = c.owner;
+  $('#f-evidence').value = c.evidence || '';
+  $('#f-url').value = c.url || '';
+  $('#f-ac').value = c.ac || '';
+  $('#f-notes').value = c.notes || '';
+
+  const lane = LANES[c.lane] || LANES.ops;
+  $('#drawerSwatch').style.background = lane.color;
+  $('#drawerTitle').textContent = isNew ? 'New card' : (c.title || 'Untitled');
+  $('#drawerSub').textContent = isNew
+    ? 'Add to the board'
+    : `${lane.name} · ${weekLabel(c.week)} · ${ST_LABEL[c.status] || ''}`;
+  $('#openLink').style.display = c.url ? '' : 'none';
+  $('#openLink').href = c.url || '#';
+
+  const dis = ui.readOnly;
+  $$('#cardForm input, #cardForm select, #cardForm textarea').forEach(el => { el.disabled = dis; });
+  $('#saveBtn').style.display = dis ? 'none' : '';
+  $('#deleteBtn').style.display = (isNew || dis) ? 'none' : '';
+  $('#cancelBtn').textContent = dis ? 'Close' : 'Cancel';
+
+  $('#drawer').classList.add('on');
+  $('#scrim').classList.add('on');
+  $('#drawer').setAttribute('aria-hidden', 'false');
+  if (!dis) setTimeout(() => $('#f-title').focus(), 120);
+}
+
+function closeDrawer() {
+  $('#drawer').classList.remove('on');
+  $('#scrim').classList.remove('on');
+  $('#drawer').setAttribute('aria-hidden', 'true');
+  ui.editing = null;
+  ui.defaults = null;
+}
+
+function submitCard(e) {
+  e.preventDefault();
+  if (ui.readOnly) return;
+  const data = {
+    title: $('#f-title').value.trim(),
+    lane: $('#f-lane').value,
+    week: $('#f-week').value,
+    status: $('#f-status').value,
+    owner: $('#f-owner').value,
+    evidence: $('#f-evidence').value.trim(),
+    url: $('#f-url').value.trim(),
+    ac: $('#f-ac').value.trim(),
+    notes: $('#f-notes').value.trim()
+  };
+  if (!data.title) { $('#f-title').focus(); return; }
+  if (ui.editing) {
+    const c = state.cards.find(x => x.id === ui.editing);
+    Object.assign(c, data);
+    toast('Card updated');
+  } else {
+    state.cards.push({ id: uid(), ...data });
+    toast('Card added');
+  }
+  save();
+  closeDrawer();
+  render();
+}
+
+function deleteCard() {
+  if (!ui.editing) return;
+  const c = state.cards.find(x => x.id === ui.editing);
+  if (!c) return;
+  if (!confirm('Delete “' + c.title + '”?')) return;
+  state.cards = state.cards.filter(x => x.id !== ui.editing);
+  save();
+  closeDrawer();
+  render();
+  toast('Card deleted');
+}
+
+/* ============================================================
+   EVENTS
+   ============================================================ */
+$('#board').addEventListener('click', e => {
+  const add = e.target.closest('[data-add]');
+  if (add) {
+    e.stopPropagation();
+    const key = add.dataset.key;
+    if (ui.view === 'week') openDrawer(null, { week: key, lane: 'research' });
+    else if (ui.view === 'track') openDrawer(null, { lane: key, week: nowWeek });
+    else openDrawer(null, { status: key, week: nowWeek, lane: 'research' });
+    return;
+  }
+  const card = e.target.closest('.card');
+  if (card) openDrawer(card.dataset.id);
+});
+
+$('#board').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const card = e.target.closest('.card');
+  if (!card) return;
+  e.preventDefault();
+  openDrawer(card.dataset.id);
+});
+
+$('#focus').addEventListener('click', e => {
+  const b = e.target.closest('[data-open]');
+  if (b) openDrawer(b.dataset.open);
+});
+
+$('#teamChips').addEventListener('click', e => {
+  const b = e.target.closest('[data-team]');
+  if (!b) return;
+  ui.team = b.dataset.team;
+  renderChips();
+  renderBoard();
+});
+
+$('#q').addEventListener('input', e => {
+  ui.q = e.target.value.trim();
+  renderBoard();
+});
+
+$$('.tabs button').forEach(b => b.addEventListener('click', () => {
+  ui.view = b.dataset.view;
+  render();
+  $('#board').scrollLeft = 0;
+}));
+
+$('#addBtn').addEventListener('click', () => openDrawer(null, { week: nowWeek }));
+$('#closeDrawer').addEventListener('click', closeDrawer);
+$('#cancelBtn').addEventListener('click', closeDrawer);
+$('#scrim').addEventListener('click', closeDrawer);
+$('#cardForm').addEventListener('submit', submitCard);
+$('#deleteBtn').addEventListener('click', deleteCard);
+
+$('#roBtn').addEventListener('click', () => {
+  ui.readOnly = !ui.readOnly;
+  closeDrawer();
+  render();
+  toast(ui.readOnly ? 'Partner view on — editing disabled' : 'Editing enabled');
+});
+
+$('#helpBtn').addEventListener('click', () => $('#helpDlg').showModal());
+$('#helpClose').addEventListener('click', () => $('#helpDlg').close());
+
+$('#exportBtn').addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'calcompute-board-' + new Date().toISOString().slice(0, 10) + '.json';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+  toast('Exported board JSON');
+});
+
+$('#importBtn').addEventListener('click', () => $('#importFile').click());
+$('#importFile').addEventListener('change', e => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const data = JSON.parse(reader.result);
+      if (!data || !Array.isArray(data.cards)) throw new Error('bad file');
+      state = { version: VERSION, meta: data.meta || SEED.meta, cards: data.cards };
+      save();
+      render();
+      toast('Board imported');
+    } catch (err) { toast('Could not read that file'); }
+    e.target.value = '';
+  };
+  reader.readAsText(file);
+});
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    if ($('#drawer').classList.contains('on')) closeDrawer();
+  }
+});
+
+/* ============================================================
+   DRAG & DROP
+   ============================================================ */
+let dragId = null;
+document.addEventListener('dragstart', e => {
+  const card = e.target.closest('.card');
+  if (!card || ui.readOnly) { e.preventDefault(); return; }
+  dragId = card.dataset.id;
+  e.dataTransfer.setData('text/plain', dragId);
+  e.dataTransfer.effectAllowed = 'move';
+  card.classList.add('dragging');
+});
+document.addEventListener('dragend', e => {
+  const card = e.target.closest('.card');
+  if (card) card.classList.remove('dragging');
+  $$('.over').forEach(el => el.classList.remove('over'));
+  dragId = null;
+});
+document.addEventListener('dragover', e => {
+  const zone = e.target.closest('.col-body');
+  if (!zone || ui.readOnly) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+  $$('.over').forEach(el => { if (el !== zone) el.classList.remove('over'); });
+  zone.classList.add('over');
+});
+document.addEventListener('dragleave', e => {
+  const zone = e.target.closest('.col-body');
+  if (zone && !zone.contains(e.relatedTarget)) zone.classList.remove('over');
+});
+document.addEventListener('drop', e => {
+  const zone = e.target.closest('.col-body');
+  if (!zone || ui.readOnly) return;
+  e.preventDefault();
+  const id = dragId || e.dataTransfer.getData('text/plain');
+  const c = state.cards.find(x => x.id === id);
+  if (!c) return;
+  const type = zone.dataset.type;
+  const key = zone.dataset.key;
+  if (type === 'week') c.week = key;
+  else if (type === 'track') c.lane = key;
+  else if (type === 'status') c.status = key;
+  save();
+  render();
+  toast('Moved');
+});
+
+/* ============================================================
+   INIT
+   ============================================================ */
+render();
+save();
+
+</script>
+</body>
+</html>
