@@ -234,3 +234,27 @@ function showEditCode() {
   }
   return code;
 }
+
+/** Generate a new, longer edit code and store it in Config. */
+function resetCode() {
+  var code = 'CC-' +
+    Math.random().toString(36).slice(2, 8).toUpperCase() +
+    Math.random().toString(36).slice(2, 6).toUpperCase();
+  var sh = sheet_('Config', CONFIG_HEADERS);
+  var vals = sh.getDataRange().getValues();
+  for (var i = 1; i < vals.length; i++) {
+    if (String(vals[i][0]) === 'edit_code') {
+      sh.getRange(i + 1, 2).setValue(code);
+      Logger.log('NEW_CODE=' + code);
+      return code;
+    }
+  }
+  sh.appendRow(['edit_code', code]);
+  Logger.log('NEW_CODE=' + code);
+  return code;
+}
+
+/** Print the current edit code to the execution log. */
+function logCode() {
+  Logger.log('EDIT_CODE=' + cfgGet_('edit_code', ''));
+}

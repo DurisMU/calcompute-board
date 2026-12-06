@@ -281,6 +281,7 @@
   /* ---------- cloud ---------- */
   .cloud-dot{width:7px;height:7px;border-radius:50%;background:#cbd5e1;flex:none;box-shadow:0 0 0 2px #fff}
   .cloud-dot.on{background:#059669}
+  .cloud-dot.locked{background:#d97706}
   .cloud-dot.err{background:#dc2626}
   .cloud-status{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-2);background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:9px 11px}
   .cloud-actions{display:flex;gap:7px;flex-wrap:wrap}
@@ -845,6 +846,30 @@ function showEditCode() {
   }
   return code;
 }
+
+/** Generate a new, longer edit code and store it in Config. */
+function resetCode() {
+  var code = 'CC-' +
+    Math.random().toString(36).slice(2, 8).toUpperCase() +
+    Math.random().toString(36).slice(2, 6).toUpperCase();
+  var sh = sheet_('Config', CONFIG_HEADERS);
+  var vals = sh.getDataRange().getValues();
+  for (var i = 1; i < vals.length; i++) {
+    if (String(vals[i][0]) === 'edit_code') {
+      sh.getRange(i + 1, 2).setValue(code);
+      Logger.log('NEW_CODE=' + code);
+      return code;
+    }
+  }
+  sh.appendRow(['edit_code', code]);
+  Logger.log('NEW_CODE=' + code);
+  return code;
+}
+
+/** Print the current edit code to the execution log. */
+function logCode() {
+  Logger.log('EDIT_CODE=' + cfgGet_('edit_code', ''));
+}
 </script>
 
 <script>
@@ -1089,7 +1114,8 @@ function loadState() {
   } catch (e) { return clone(SEED); }
 }
 let state = loadState();
-let ui = { view: 'week', team: 'all', q: '', readOnly: false, editing: null, defaults: null };
+let ui = { view: 'week', team: 'all', q: '', readOnly: false, locked: false, editing: null, defaults: null };
+const isRO = () => ui.readOnly || ui.locked;
 
 function save() {
   try {
@@ -1226,7 +1252,7 @@ function cardHTML(c) {
     ? `<span class="wtag">${weekLabel(c.week)}</span>`
     : '';
   return `<article class="card st-${c.status}${dim}" data-id="${c.id}" tabindex="0" role="button"
-      draggable="${!ui.readOnly}" style="--c:${lane.color}">
+      draggable="${!isRO()}" style="--c:${lane.color}">
     <div class="card-top">${top}${avatar(c.owner)}</div>
     <h4>${esc(c.title)}</h4>
     <div class="card-foot">
@@ -1289,16 +1315,18 @@ function renderBoard() {
 }
 
 function render() {
-  document.body.classList.toggle('ro', ui.readOnly);
+  document.body.classList.toggle('ro', isRO());
   $('#roBtn').setAttribute('aria-pressed', ui.readOnly ? 'true' : 'false');
   $$('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.view === ui.view ? 'true' : 'false'));
   renderHeader();
   renderFocus();
   renderChips();
   renderBoard();
-  $('#hint').innerHTML = ui.readOnly
-    ? 'Read-only partner view · <span class="kbd">Esc</span> to close'
-    : 'Click a card to edit · drag to move · <span class="kbd">Esc</span> to close';
+  $('#hint').innerHTML = ui.locked
+    ? 'Read-only shared board · enter the edit code in Cloud'
+    : ui.readOnly
+      ? 'Read-only partner view · <span class="kbd">Esc</span> to close'
+      : 'Click a card to edit · drag to move · <span class="kbd">Esc</span> to close';
 }
 
 /* ============================================================
@@ -1341,8 +1369,12 @@ function openDrawer(id, defaults) {
   $('#openLink').style.display = c.url ? '' : 'none';
   $('#openLink').href = c.url || '#';
 
-  const dis = ui.readOnly;
+  const dis = isRO();
   $$('#cardForm input, #cardForm select, #cardForm textarea').forEach(el => { el.disabled = dis; });
+  const note = document.querySelector('.ro-note');
+  if (note) note.textContent = ui.locked
+    ? 'Read-only shared board — enter the edit code in Cloud to edit.'
+    : 'Partner view — read only. Turn off “Partner view” to edit.';
   $('#saveBtn').style.display = dis ? 'none' : '';
   $('#deleteBtn').style.display = (isNew || dis) ? 'none' : '';
   $('#cancelBtn').textContent = dis ? 'Close' : 'Cancel';
@@ -1363,7 +1395,7 @@ function closeDrawer() {
 
 function submitCard(e) {
   e.preventDefault();
-  if (ui.readOnly) return;
+  if (isRO()) return;
   const data = {
     title: $('#f-title').value.trim(),
     lane: $('#f-lane').value,
@@ -1463,6 +1495,11 @@ $('#cardForm').addEventListener('submit', submitCard);
 $('#deleteBtn').addEventListener('click', deleteCard);
 
 $('#roBtn').addEventListener('click', () => {
+  if (ui.locked) {
+    toast('Read-only shared board — enter the edit code in Cloud');
+    $('#cloudDlg').showModal();
+    return;
+  }
   ui.readOnly = !ui.readOnly;
   closeDrawer();
   render();
@@ -1516,7 +1553,7 @@ document.addEventListener('keydown', e => {
 let dragId = null;
 document.addEventListener('dragstart', e => {
   const card = e.target.closest('.card');
-  if (!card || ui.readOnly) { e.preventDefault(); return; }
+  if (!card || isRO()) { e.preventDefault(); return; }
   dragId = card.dataset.id;
   e.dataTransfer.setData('text/plain', dragId);
   e.dataTransfer.effectAllowed = 'move';
@@ -1530,7 +1567,7 @@ document.addEventListener('dragend', e => {
 });
 document.addEventListener('dragover', e => {
   const zone = e.target.closest('.col-body');
-  if (!zone || ui.readOnly) return;
+  if (!zone || isRO()) return;
   e.preventDefault();
   e.dataTransfer.dropEffect = 'move';
   $$('.over').forEach(el => { if (el !== zone) el.classList.remove('over'); });
@@ -1542,7 +1579,7 @@ document.addEventListener('dragleave', e => {
 });
 document.addEventListener('drop', e => {
   const zone = e.target.closest('.col-body');
-  if (!zone || ui.readOnly) return;
+  if (!zone || isRO()) return;
   e.preventDefault();
   const id = dragId || e.dataTransfer.getData('text/plain');
   const c = state.cards.find(x => x.id === id);
@@ -1562,11 +1599,14 @@ document.addEventListener('drop', e => {
    CLOUD SYNC — Google Sheet + Apps Script
    ============================================================ */
 const CLOUD_KEY = 'calcompute.cloud.v2';
+const DEFAULT_CLOUD_URL = 'https://script.google.com/macros/s/AKfycbyxu0LlKtYxBkTBpCv8VPDRkMP0pbnQxdjzVAAmye8nQBdJ--oljNisMfQ9DSKpzV8/exec';
 let cloud = (() => {
+  const raw = localStorage.getItem(CLOUD_KEY);
+  if (!raw) return { url: DEFAULT_CLOUD_URL, code: '' };
   try {
-    const c = JSON.parse(localStorage.getItem(CLOUD_KEY) || '{}');
+    const c = JSON.parse(raw);
     return { url: c.url || '', code: c.code || '' };
-  } catch (e) { return { url: '', code: '' }; }
+  } catch (e) { return { url: DEFAULT_CLOUD_URL, code: '' }; }
 })();
 let cloudState = { connected: false, error: null, lastSync: 0, stamp: '' };
 
@@ -1605,14 +1645,16 @@ function cloudPost(action, extra) {
 
 function cloudUi() {
   const on = !!cloud.url && cloudState.connected && !cloudState.error;
-  const cls = 'cloud-dot' + (cloudState.error ? ' err' : on ? ' on' : '');
+  const cls = 'cloud-dot' + (cloudState.error ? ' err' : (on && ui.locked) ? ' locked' : on ? ' on' : '');
   ['#cloudDot', '#cloudDot2'].forEach(sel => { const d = $(sel); if (d) d.className = cls; });
   const st = $('#cloudStatus');
   if (st) {
     st.textContent = cloudState.error
       ? 'Error: ' + cloudState.error
       : on
-        ? 'Connected · last sync ' + new Date(cloudState.lastSync).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        ? (ui.locked
+            ? 'Connected · read-only — enter the edit code to edit.'
+            : 'Connected · last sync ' + new Date(cloudState.lastSync).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))
         : 'Not connected — edits stay in this browser.';
   }
   const b = $('#cloudBtn');
@@ -1648,7 +1690,7 @@ async function cloudPull(silent) {
 }
 
 async function cloudConnectFlow() {
-  cloud.url = $('#cloudUrl').value.trim();
+  cloud.url = $('#cloudUrl').value.trim() || DEFAULT_CLOUD_URL;
   cloud.code = $('#cloudCode').value.trim();
   cloudSaveCfg();
   if (!cloud.url) { toast('Paste the web app URL first'); return; }
@@ -1656,13 +1698,14 @@ async function cloudConnectFlow() {
   try {
     const who = await cloudJsonp({ action: 'whoami', code: cloud.code });
     if (!who || who.ok === false) throw new Error((who && who.error) || 'Bad response');
-    if (who.canEdit === false) {
+    if (who.canEdit === false && cloud.code) {
       cloudState.connected = false;
       cloudState.error = 'Edit code rejected — check the Config tab';
       cloudUi();
       toast('Edit code rejected by the Sheet');
       return;
     }
+    ui.locked = !who.canEdit;
   } catch (e) {
     cloudState.error = String(e.message || e);
     cloudUi();
@@ -1671,7 +1714,10 @@ async function cloudConnectFlow() {
   }
   const ok = await cloudPull(false);
   if (ok) {
-    toast('Connected to the Sheet');
+    closeDrawer();
+    render();
+    cloudUi();
+    toast(ui.locked ? 'Viewing the shared board — read-only' : 'Connected — editing enabled');
     $('#cloudDlg').close();
   }
 }
@@ -1765,7 +1811,22 @@ $('#copyCodeBtn').addEventListener('click', async () => {
 render();
 save();
 cloudUi();
-if (cloud.url) cloudPull(true);
+(async function cloudBoot() {
+  if (!cloud.url) return;
+  const ok = await cloudPull(true);
+  if (!ok) return;
+  if (cloud.code) {
+    try {
+      const who = await cloudJsonp({ action: 'whoami', code: cloud.code });
+      ui.locked = !(who && who.canEdit);
+    } catch (e) { ui.locked = true; }
+  } else {
+    ui.locked = true;
+  }
+  closeDrawer();
+  render();
+  cloudUi();
+})();
 setInterval(() => {
   if (cloud.url && document.visibilityState === 'visible' && !$('#drawer').classList.contains('on')) cloudPull(true);
 }, 20000);
