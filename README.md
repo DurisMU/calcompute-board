@@ -51,19 +51,17 @@ Or just open `index.html` in a browser.
 
 Static site: publish the repository root with GitHub Pages (`main` → `/`).
 
-## Editing & persistence (important)
+## Shared editing (Google Sheet + Apps Script)
 
-Edits autosave to **the visitor's own browser** via `localStorage`. That means:
+The board ships with a **Cloud** connector: one Google Sheet becomes the source of truth and
+everyone with the link sees the same cards. Viewing needs no account; editing is unlocked with
+an edit code (or an allow-listed Google account).
 
-- Your edits are yours only; reloading keeps them, another device does not.
-- The partner and professor opening the link see the published board, and any edits they make stay on their device.
+Follow **[SETUP.md](SETUP.md)** — about 5 minutes, one Google account. The board's **Cloud**
+dialog also contains the backend code and a one-click **Copy Code.gs**.
 
-For **shared editing**, swap the storage layer:
-
-1. **Google Sheet + Apps Script** (recommended for this team) — the sheet is the source of truth and ordinary Drive sharing controls who can edit.
-2. **Firebase / Supabase** — real accounts and roles.
-
-Until then, use **Export JSON** as the source of truth and re-import it before publishing.
+Until you connect it, edits autosave to the visitor's own browser via `localStorage`.
+**Export JSON** is always available as a portable backup.
 
 ## Team
 

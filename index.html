@@ -278,6 +278,19 @@
   .link-row input{flex:1}
   body.ro .addbtn,body.ro .col-add,body.ro #addBtn,body.ro #importBtn{display:none!important}
 
+  /* ---------- cloud ---------- */
+  .cloud-dot{width:7px;height:7px;border-radius:50%;background:#cbd5e1;flex:none;box-shadow:0 0 0 2px #fff}
+  .cloud-dot.on{background:#059669}
+  .cloud-dot.err{background:#dc2626}
+  .cloud-status{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-2);background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:9px 11px}
+  .cloud-actions{display:flex;gap:7px;flex-wrap:wrap}
+  .cloud-actions .btn{font-size:12px;padding:6px 10px}
+  details{border:1px solid var(--line);border-radius:9px;padding:10px 12px;background:var(--surface-2)}
+  summary{cursor:pointer;font-size:12.5px;font-weight:650;color:var(--text)}
+  details ol{margin:10px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:12px}
+  details li code{font-family:var(--mono);font-size:11px;background:#fff;border:1px solid var(--line);padding:1px 4px;border-radius:4px}
+  #cloudDlg .dlg-body{max-height:72vh;overflow:auto}
+
   /* ---------- footer ---------- */
   footer{display:flex;gap:10px;flex-wrap:wrap;align-items:center;color:var(--muted);font-size:11.5px;border-top:1px solid var(--line);margin-top:10px;padding:16px 0 6px}
   footer b{color:var(--text-2)}
@@ -342,6 +355,11 @@
     <span>PIL Team Project · Carnegie Mellon · Fall 2026</span>
   </div>
   <div class="actions">
+    <button class="btn" id="cloudBtn" title="Connect shared editing">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M7 18h10a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.1 9.1 3.5 3.5 0 0 0 7 18Z"/></svg>
+      <span class="lbl">Cloud</span>
+      <span class="cloud-dot" id="cloudDot"></span>
+    </button>
     <button class="btn" id="exportBtn" title="Export board as JSON">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>
       <span class="lbl">Export</span>
@@ -506,6 +524,47 @@
 <div class="toast" id="toast"></div>
 <input type="file" id="importFile" accept="application/json,.json" hidden />
 
+<dialog id="cloudDlg">
+  <div class="dlg-head">
+    <b>Shared editing · Google Sheet</b>
+    <button class="btn icon" style="margin-left:auto" id="cloudClose" aria-label="Close">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+  <div class="dlg-body">
+    <div class="cloud-status"><span class="cloud-dot" id="cloudDot2"></span><span id="cloudStatus">Not connected — edits stay in this browser.</span></div>
+    <p style="margin:0;font-size:12.5px">Connect the board to a Google Sheet so teammates and your professor see the same cards. Viewing needs no account; editing is unlocked with the edit code.</p>
+    <div class="field">
+      <label for="cloudUrl">Web app URL</label>
+      <input id="cloudUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec" />
+    </div>
+    <div class="field">
+      <label for="cloudCode">Edit code</label>
+      <input id="cloudCode" placeholder="CC-1234" autocomplete="off" />
+    </div>
+    <div class="cloud-actions">
+      <button class="btn primary" id="cloudConnect">Connect &amp; sync</button>
+      <button class="btn" id="cloudPush">Push board to Sheet</button>
+      <button class="btn" id="cloudPullBtn">Pull now</button>
+      <button class="btn" id="cloudDisconnect">Disconnect</button>
+    </div>
+    <details>
+      <summary>Deploy the backend (about 5 minutes)</summary>
+      <ol>
+        <li>Create a spreadsheet at <a href="https://sheets.new" target="_blank" rel="noopener">sheets.new</a>.</li>
+        <li><b>Extensions → Apps Script</b>, paste the backend code (button below), save.</li>
+        <li>Run <code>setup()</code> once, allow permissions, copy <code>edit_code</code> from the <b>Config</b> tab.</li>
+        <li><b>Deploy → New deployment → Web app</b> · Execute as <b>Me</b> · Access <b>Anyone</b> · copy the <code>/exec</code> URL.</li>
+        <li>Paste the URL and code above → <b>Connect</b> → <b>Push board</b>.</li>
+      </ol>
+      <div style="display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap">
+        <button class="btn" id="copyCodeBtn">Copy Code.gs</button>
+        <span style="font-size:11px;color:var(--muted)">Full guide: <code>SETUP.md</code> in the repo</span>
+      </div>
+    </details>
+  </div>
+</dialog>
+
 <dialog id="helpDlg">
   <div class="dlg-head">
     <b>How this board works</b>
@@ -549,6 +608,244 @@
     </div>
   </div>
 </dialog>
+
+<script type="text/plain" id="backendCode">/**
+ * CalCompute Board — Google Sheets backend
+ * ----------------------------------------
+ * A tiny JSON API in front of a Google Sheet.
+ *
+ * Deploy:
+ *   Extensions → Apps Script → paste this file → Save
+ *   Run setup() once (authorize)
+ *   Deploy → New deployment → Web app
+ *     Execute as: Me
+ *     Who has access: Anyone
+ *   Copy the /exec URL into the board's Cloud dialog.
+ *
+ * Sheet tabs created by setup():
+ *   Cards    id | title | lane | week | status | owner | evidence | url | ac | notes | updatedAt
+ *   Config   key | value           (edit_code lives here)
+ *   Editors  email | name          (optional allow-list, on top of the shared edit code)
+ */
+
+var CARD_HEADERS = ['id', 'title', 'lane', 'week', 'status', 'owner', 'evidence', 'url', 'ac', 'notes', 'updatedAt'];
+var EMAIL_HEADERS = ['email', 'name'];
+var CONFIG_HEADERS = ['key', 'value'];
+
+/* ------------------------------------------------------------------ */
+/* setup                                                               */
+/* ------------------------------------------------------------------ */
+
+function setup() {
+  sheet_('Cards', CARD_HEADERS);
+  var cfg = sheet_('Config', CONFIG_HEADERS);
+  if (!cfgGet_('edit_code', '')) {
+    cfg.appendRow(['edit_code', 'CC-' + Math.floor(1000 + Math.random() * 9000)]);
+  }
+  var editors = sheet_('Editors', EMAIL_HEADERS);
+  if (editors.getLastRow() < 2) {
+    editors.appendRow([safeEmail_(), 'owner']);
+  }
+  return cfgGet_('edit_code', '');
+}
+
+function safeEmail_() {
+  try {
+    return String(Session.getEffectiveUser().getEmail() || '');
+  } catch (e) {
+    return '';
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* sheet helpers                                                       */
+/* ------------------------------------------------------------------ */
+
+function ss_() {
+  return SpreadsheetApp.getActiveSpreadsheet();
+}
+
+function sheet_(name, headers) {
+  var book = ss_();
+  var sh = book.getSheetByName(name);
+  if (!sh) sh = book.insertSheet(name);
+  if (sh.getLastRow() === 0) sh.appendRow(headers);
+  return sh;
+}
+
+function cfgGet_(key, fallback) {
+  var sh = sheet_('Config', CONFIG_HEADERS);
+  var vals = sh.getDataRange().getValues();
+  for (var i = 1; i < vals.length; i++) {
+    if (String(vals[i][0]) === key) return vals[i][1];
+  }
+  return fallback;
+}
+
+function findRow_(sh, id) {
+  var last = sh.getLastRow();
+  if (last < 2) return -1;
+  var ids = sh.getRange(2, 1, last - 1, 1).getValues();
+  for (var i = 0; i < ids.length; i++) {
+    if (String(ids[i][0]) === String(id)) return i + 2;
+  }
+  return -1;
+}
+
+function readCards_() {
+  var sh = sheet_('Cards', CARD_HEADERS);
+  var vals = sh.getDataRange().getValues();
+  var cards = [];
+  var stamp = '';
+  for (var i = 1; i < vals.length; i++) {
+    var r = vals[i];
+    if (!r[0]) continue;
+    cards.push({
+      id: String(r[0]),
+      title: String(r[1] || ''),
+      lane: String(r[2] || ''),
+      week: String(r[3] || ''),
+      status: String(r[4] || ''),
+      owner: String(r[5] || ''),
+      evidence: String(r[6] || ''),
+      url: String(r[7] || ''),
+      ac: String(r[8] || ''),
+      notes: String(r[9] || ''),
+      updatedAt: String(r[10] || '')
+    });
+    if (String(r[10] || '') > stamp) stamp = String(r[10] || '');
+  }
+  return { cards: cards, updatedAt: stamp };
+}
+
+function rowFor_(c) {
+  return [
+    c.id || '', c.title || '', c.lane || '', c.week || '', c.status || '',
+    c.owner || '', c.evidence || '', c.url || '', c.ac || '', c.notes || '',
+    new Date().toISOString()
+  ];
+}
+
+function upsert_(c) {
+  if (!c || !c.id) throw new Error('missing card id');
+  var sh = sheet_('Cards', CARD_HEADERS);
+  var row = rowFor_(c);
+  var r = findRow_(sh, c.id);
+  if (r > 0) sh.getRange(r, 1, 1, row.length).setValues([row]);
+  else sh.appendRow(row);
+}
+
+function delete_(id) {
+  var sh = sheet_('Cards', CARD_HEADERS);
+  var r = findRow_(sh, id);
+  if (r > 0) sh.deleteRow(r);
+}
+
+function replace_(cards) {
+  var sh = sheet_('Cards', CARD_HEADERS);
+  sh.clear();
+  sh.appendRow(CARD_HEADERS);
+  var rows = [];
+  for (var i = 0; i < cards.length; i++) {
+    if (cards[i] && cards[i].id) rows.push(rowFor_(cards[i]));
+  }
+  if (rows.length) sh.getRange(2, 1, rows.length, CARD_HEADERS.length).setValues(rows);
+}
+
+/* ------------------------------------------------------------------ */
+/* permissions                                                         */
+/* ------------------------------------------------------------------ */
+
+function isEditor_(p) {
+  var code = String(cfgGet_('edit_code', ''));
+  if (code && p && p.code && String(p.code) === code) return true;
+
+  var email = '';
+  try { email = String(Session.getActiveUser().getEmail() || '').toLowerCase(); } catch (e) {}
+  if (!email) return false;
+
+  var sh = sheet_('Editors', EMAIL_HEADERS);
+  var vals = sh.getDataRange().getValues();
+  for (var i = 1; i < vals.length; i++) {
+    if (String(vals[i][0] || '').toLowerCase() === email) return true;
+  }
+  return false;
+}
+
+/* ------------------------------------------------------------------ */
+/* HTTP API                                                            */
+/* ------------------------------------------------------------------ */
+
+function doGet(e) {
+  var p = (e && e.parameter) || {};
+  var out;
+  try {
+    if (p.action === 'data') {
+      var d = readCards_();
+      out = { ok: true, cards: d.cards, updatedAt: d.updatedAt, count: d.cards.length, now: new Date().toISOString() };
+    } else if (p.action === 'whoami') {
+      var email = '';
+      try { email = String(Session.getActiveUser().getEmail() || ''); } catch (err) {}
+      out = { ok: true, email: email, canEdit: isEditor_(p) };
+    } else {
+      out = { ok: false, error: 'unknown action' };
+    }
+  } catch (err) {
+    out = { ok: false, error: String((err && err.message) || err) };
+  }
+  return reply_(out, p.callback);
+}
+
+function doPost(e) {
+  var p = (e && e.parameter) || {};
+  var out;
+  var lock = null;
+  try {
+    if (!isEditor_(p)) throw new Error('Not allowed to edit. Check the edit code.');
+    lock = LockService.getScriptLock();
+    lock.waitLock(20000);
+
+    if (p.action === 'upsert') {
+      upsert_(JSON.parse(p.card));
+    } else if (p.action === 'delete') {
+      delete_(p.id);
+    } else if (p.action === 'replace') {
+      replace_(JSON.parse(p.cards));
+    } else {
+      throw new Error('unknown action');
+    }
+    out = { ok: true };
+  } catch (err) {
+    out = { ok: false, error: String((err && err.message) || err) };
+  } finally {
+    if (lock) { try { lock.releaseLock(); } catch (e2) {} }
+  }
+  return reply_(out, p.callback);
+}
+
+function reply_(obj, callback) {
+  var json = JSON.stringify(obj);
+  if (callback) {
+    return ContentService.createTextOutput(callback + '(' + json + ')')
+      .setMimeType(ContentService.MimeType.JAVASCRIPT);
+  }
+  return ContentService.createTextOutput(json).setMimeType(ContentService.MimeType.JSON);
+}
+
+/* ------------------------------------------------------------------ */
+/* convenience                                                         */
+/* ------------------------------------------------------------------ */
+
+function showEditCode() {
+  var code = cfgGet_('edit_code', '');
+  try {
+    SpreadsheetApp.getUi().alert('Edit code: ' + code);
+  } catch (e) {
+    Logger.log('Edit code: ' + code);
+  }
+  return code;
+}
+</script>
 
 <script>
 /* ============================================================
@@ -1079,17 +1376,20 @@ function submitCard(e) {
     notes: $('#f-notes').value.trim()
   };
   if (!data.title) { $('#f-title').focus(); return; }
+  let saved;
   if (ui.editing) {
-    const c = state.cards.find(x => x.id === ui.editing);
-    Object.assign(c, data);
+    saved = state.cards.find(x => x.id === ui.editing);
+    Object.assign(saved, data);
     toast('Card updated');
   } else {
-    state.cards.push({ id: uid(), ...data });
+    saved = { id: uid(), ...data };
+    state.cards.push(saved);
     toast('Card added');
   }
   save();
   closeDrawer();
   render();
+  cloudUpsert(saved);
 }
 
 function deleteCard() {
@@ -1097,11 +1397,13 @@ function deleteCard() {
   const c = state.cards.find(x => x.id === ui.editing);
   if (!c) return;
   if (!confirm('Delete “' + c.title + '”?')) return;
-  state.cards = state.cards.filter(x => x.id !== ui.editing);
+  const removedId = c.id;
+  state.cards = state.cards.filter(x => x.id !== removedId);
   save();
   closeDrawer();
   render();
   toast('Card deleted');
+  cloudDelete(removedId);
 }
 
 /* ============================================================
@@ -1195,6 +1497,7 @@ $('#importFile').addEventListener('change', e => {
       save();
       render();
       toast('Board imported');
+      cloudReplace(state.cards);
     } catch (err) { toast('Could not read that file'); }
     e.target.value = '';
   };
@@ -1252,6 +1555,208 @@ document.addEventListener('drop', e => {
   save();
   render();
   toast('Moved');
+  cloudUpsert(c);
+});
+
+/* ============================================================
+   CLOUD SYNC — Google Sheet + Apps Script
+   ============================================================ */
+const CLOUD_KEY = 'calcompute.cloud.v2';
+let cloud = (() => {
+  try {
+    const c = JSON.parse(localStorage.getItem(CLOUD_KEY) || '{}');
+    return { url: c.url || '', code: c.code || '' };
+  } catch (e) { return { url: '', code: '' }; }
+})();
+let cloudState = { connected: false, error: null, lastSync: 0, stamp: '' };
+
+function cloudSaveCfg() {
+  try { localStorage.setItem(CLOUD_KEY, JSON.stringify(cloud)); } catch (e) {}
+}
+
+function cloudJsonp(params) {
+  const base = cloud.url.trim();
+  return new Promise((resolve, reject) => {
+    const cb = '__ccb' + Math.random().toString(36).slice(2);
+    const qs = new URLSearchParams(params).toString();
+    const src = base + (base.includes('?') ? '&' : '?') + qs + '&callback=' + cb;
+    const script = document.createElement('script');
+    let settled = false;
+    const finish = (fn, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try { delete window[cb]; } catch (e) { window[cb] = undefined; }
+      if (script.parentNode) script.parentNode.removeChild(script);
+      fn(value);
+    };
+    window[cb] = data => finish(resolve, data);
+    script.onerror = () => finish(reject, new Error('Network error'));
+    const timer = setTimeout(() => finish(reject, new Error('Timeout')), 15000);
+    script.src = src;
+    document.head.appendChild(script);
+  });
+}
+
+function cloudPost(action, extra) {
+  const body = new URLSearchParams(Object.assign({ action, code: cloud.code || '' }, extra || {}));
+  return fetch(cloud.url.trim(), { method: 'POST', mode: 'no-cors', body });
+}
+
+function cloudUi() {
+  const on = !!cloud.url && cloudState.connected && !cloudState.error;
+  const cls = 'cloud-dot' + (cloudState.error ? ' err' : on ? ' on' : '');
+  ['#cloudDot', '#cloudDot2'].forEach(sel => { const d = $(sel); if (d) d.className = cls; });
+  const st = $('#cloudStatus');
+  if (st) {
+    st.textContent = cloudState.error
+      ? 'Error: ' + cloudState.error
+      : on
+        ? 'Connected · last sync ' + new Date(cloudState.lastSync).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        : 'Not connected — edits stay in this browser.';
+  }
+  const b = $('#cloudBtn');
+  if (b) b.title = on ? 'Shared editing connected' : 'Connect shared editing';
+}
+
+async function cloudPull(silent) {
+  if (!cloud.url.trim()) return false;
+  try {
+    const data = await cloudJsonp({ action: 'data' });
+    if (!data || !data.ok) throw new Error((data && data.error) || 'Bad response');
+    cloudState.connected = true;
+    cloudState.error = null;
+    cloudState.lastSync = Date.now();
+    const stamp = (data.updatedAt || '') + '|' + (data.count || 0);
+    if (stamp !== cloudState.stamp) {
+      cloudState.stamp = stamp;
+      if (Array.isArray(data.cards) && data.cards.length) {
+        state = { version: VERSION, meta: state.meta, cards: data.cards };
+        save();
+        render();
+      }
+    }
+    cloudUi();
+    return true;
+  } catch (e) {
+    cloudState.connected = false;
+    cloudState.error = String(e.message || e);
+    cloudUi();
+    if (!silent) toast('Cloud sync failed: ' + cloudState.error);
+    return false;
+  }
+}
+
+async function cloudConnectFlow() {
+  cloud.url = $('#cloudUrl').value.trim();
+  cloud.code = $('#cloudCode').value.trim();
+  cloudSaveCfg();
+  if (!cloud.url) { toast('Paste the web app URL first'); return; }
+  cloudState.error = null;
+  try {
+    const who = await cloudJsonp({ action: 'whoami', code: cloud.code });
+    if (!who || who.ok === false) throw new Error((who && who.error) || 'Bad response');
+    if (who.canEdit === false) {
+      cloudState.connected = false;
+      cloudState.error = 'Edit code rejected — check the Config tab';
+      cloudUi();
+      toast('Edit code rejected by the Sheet');
+      return;
+    }
+  } catch (e) {
+    cloudState.error = String(e.message || e);
+    cloudUi();
+    toast('Could not reach the web app');
+    return;
+  }
+  const ok = await cloudPull(false);
+  if (ok) {
+    toast('Connected to the Sheet');
+    $('#cloudDlg').close();
+  }
+}
+
+async function cloudUpsert(c) {
+  if (!cloud.url || !cloudState.connected) return;
+  try {
+    await cloudPost('upsert', { card: JSON.stringify(c) });
+    cloudState.lastSync = Date.now();
+    cloudState.stamp = '';
+    cloudUi();
+  } catch (e) {
+    cloudState.error = String(e.message || e);
+    cloudUi();
+  }
+}
+
+async function cloudDelete(id) {
+  if (!cloud.url || !cloudState.connected) return;
+  try {
+    await cloudPost('delete', { id: id });
+    cloudState.lastSync = Date.now();
+    cloudState.stamp = '';
+    cloudUi();
+  } catch (e) {
+    cloudState.error = String(e.message || e);
+    cloudUi();
+  }
+}
+
+async function cloudReplace(cards) {
+  if (!cloud.url || !cloudState.connected) return;
+  try {
+    await cloudPost('replace', { cards: JSON.stringify(cards) });
+    cloudState.lastSync = Date.now();
+    cloudState.stamp = '';
+    cloudUi();
+  } catch (e) {
+    cloudState.error = String(e.message || e);
+    cloudUi();
+  }
+}
+
+async function cloudPushAll() {
+  if (!cloud.url) { toast('Paste the web app URL first'); return; }
+  if (!cloud.code) { toast('Add the edit code first'); return; }
+  if (!confirm('Replace every row in the Sheet with this board (' + state.cards.length + ' cards)?')) return;
+  try {
+    await cloudPost('replace', { cards: JSON.stringify(state.cards) });
+    cloudState.connected = true;
+    cloudState.error = null;
+    cloudState.lastSync = Date.now();
+    cloudState.stamp = '';
+    cloudUi();
+    toast('Pushed ' + state.cards.length + ' cards');
+    setTimeout(() => cloudPull(true), 1200);
+  } catch (e) {
+    toast('Push failed');
+  }
+}
+
+$('#cloudBtn').addEventListener('click', () => {
+  $('#cloudUrl').value = cloud.url;
+  $('#cloudCode').value = cloud.code;
+  cloudUi();
+  $('#cloudDlg').showModal();
+});
+$('#cloudClose').addEventListener('click', () => $('#cloudDlg').close());
+$('#cloudConnect').addEventListener('click', cloudConnectFlow);
+$('#cloudPush').addEventListener('click', cloudPushAll);
+$('#cloudPullBtn').addEventListener('click', () => cloudPull(false));
+$('#cloudDisconnect').addEventListener('click', () => {
+  cloud = { url: '', code: '' };
+  cloudSaveCfg();
+  cloudState = { connected: false, error: null, lastSync: 0, stamp: '' };
+  cloudUi();
+  toast('Disconnected — local mode');
+});
+$('#copyCodeBtn').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText($('#backendCode').textContent);
+    toast('Code.gs copied — paste it into Apps Script');
+  } catch (e) {
+    toast('Copy failed — use apps-script/Code.gs in the repo');
+  }
 });
 
 /* ============================================================
@@ -1259,6 +1764,13 @@ document.addEventListener('drop', e => {
    ============================================================ */
 render();
 save();
+cloudUi();
+if (cloud.url) cloudPull(true);
+setInterval(() => {
+  if (cloud.url && document.visibilityState === 'visible' && !$('#drawer').classList.contains('on')) cloudPull(true);
+}, 20000);
+window.addEventListener('focus', () => { if (cloud.url) cloudPull(true); });
+
 
 </script>
 </body>
