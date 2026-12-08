@@ -15,8 +15,8 @@ function inspectStyles() {
     var p = paraOf(r);
     var t = p.editAsText();
     out.push(label + ': ' + JSON.stringify({
-      heading: p.getHeading().toString(),
-      align: p.getAlignment().toString(),
+      heading: String(p.getHeading()),
+      align: String(p.getAlignment()),
       line: p.getLineSpacing(),
       before: p.getSpacingBefore(),
       after: p.getSpacingAfter(),
@@ -44,7 +44,7 @@ function inspectStyles() {
     while (li && li.getType() !== DocumentApp.ElementType.LIST_ITEM) li = li.getParent();
     if (li) {
       out.push('ref list: ' + JSON.stringify({
-        glyph: li.asListItem().getGlyphType().toString(),
+        glyph: String(li.asListItem().getGlyphType()),
         nest: li.asListItem().getNestingLevel(),
         line: li.asListItem().getLineSpacing(),
         before: li.asListItem().getSpacingBefore(),
