@@ -31,7 +31,12 @@ function shrinkPopup() {
   if (imgPara < 0) { log.push('image not found'); Logger.log(log.join('\n')); return log.join('\n'); }
 
   var p = body.getChild(imgPara).asParagraph();
-  var img = p.findElement(DocumentApp.ElementType.INLINE_IMAGE).asInlineImage();
+  var img = null;
+  for (var k = 0; k < p.getNumChildren(); k++) {
+    var ch = p.getChild(k);
+    if (ch.getType() === DocumentApp.ElementType.INLINE_IMAGE) { img = ch.asInlineImage(); break; }
+  }
+  if (!img) { log.push('image element not found'); Logger.log(log.join('\n')); return log.join('\n'); }
   img.setWidth(380);
   log.push('image resized: ' + img.getWidth() + 'x' + img.getHeight());
 
