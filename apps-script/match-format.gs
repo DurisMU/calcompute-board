@@ -32,6 +32,7 @@ function matchDocFormat() {
     t.setFontFamily('Montserrat');
     t.setFontSize(11);
     t.setForegroundColor('#000000');
+    t.setBold(false);
   }
 
   var start = -1, end = -1;
