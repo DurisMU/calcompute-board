@@ -12,6 +12,13 @@ function fillHandoff() {
   var body = DocumentApp.openById(DOC_ID).getBody();
   var log = [];
 
+  function literal(s) {
+    return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+  function findText(match) {
+    return body.findText(literal(match));
+  }
+
   function paraOf(range) {
     var el = range.getElement();
     while (el && el.getType() !== DocumentApp.ElementType.PARAGRAPH) el = el.getParent();
@@ -26,7 +33,7 @@ function fillHandoff() {
     }
   }
   function replaceBlock(match, lines) {
-    var r = body.findText(match);
+    var r = findText(match);
     if (!r) { log.push('MISSING: ' + match); return; }
     var p = paraOf(r);
     if (!p) { log.push('NO PARA: ' + match); return; }
@@ -41,7 +48,7 @@ function fillHandoff() {
     log.push('OK: ' + match.slice(0, 28));
   }
   function insertAfter(match, lines) {
-    var r = body.findText(match);
+    var r = findText(match);
     if (!r) { log.push('MISSING: ' + match); return; }
     var p = paraOf(r);
     var idx = body.getChildIndex(p);
@@ -52,7 +59,7 @@ function fillHandoff() {
     }
   }
   function replaceTable(match, rows) {
-    var r = body.findText(match);
+    var r = findText(match);
     if (!r) { log.push('MISSING: ' + match); return; }
     var p = paraOf(r);
     var idx = body.getChildIndex(p);
@@ -67,7 +74,7 @@ function fillHandoff() {
     log.push('TABLE: ' + match.slice(0, 24));
   }
   function replaceImage(match, url, caption) {
-    var r = body.findText(match);
+    var r = findText(match);
     if (!r) { log.push('MISSING: ' + match); return; }
     var p = paraOf(r);
     var idx = body.getChildIndex(p);
@@ -99,9 +106,11 @@ function fillHandoff() {
 
   /* ---------- 4.1 survey feedback ---------- */
 
-  insertAfter('docs.google.com/forms/d/e/1FAIpQLScrypf', [
-    'Question review workbook (59 line edits, 10 structural issues, 7 P0 fixes): ' + URL_REVIEW
-  ]);
+  if (!findText(URL_REVIEW)) {
+    insertAfter('docs.google.com/forms/d/e/1FAIpQLScrypf', [
+      'Question review workbook (59 line edits, 10 structural issues, 7 P0 fixes): ' + URL_REVIEW
+    ]);
+  }
 
   replaceBlock('Explain the original purpose of the survey', [
     'The CalCompute Landscape Survey is the consortium instrument for mapping who uses or needs public AI compute in California, what they use it for, and where access breaks down. We reviewed the live instrument — five sections, 59 questions — rather than response data, to test whether it would produce evidence the consortium can act on. The review asked three questions of every item: does it measure something the framework needs, can the intended respondent answer it, and will the answers aggregate into a landscape rather than a pile of prose.'
